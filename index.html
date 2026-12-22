@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0920">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>シャルとチャチャの 歌舞伎町ハードル</title>
+<meta name="claude:search" content="スマホで遊べる2レーンの音ゲー。上から見た夜の歌舞伎町を、白いマルチーズと赤茶のタイニープードルが走ります。上から落ちてくる障害物に合わせて、画面の左半分か右半分をタップしてジャンプ。判定はCOOL・GOOD・ITAI!の3つ。曲はBPM170のオリジナル。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<button id="mute" type="button" aria-label="音を消す">🔊</button>
+<div id="hud" class="hide"><button id="quit" type="button" aria-label="やめる">×</button></div>
+
+<div id="title" class="panel">
+  <div class="box">
+    <p class="small">シャルとチャチャの</p>
+    <h1>歌舞伎町ハードル</h1>
+    <p class="lead">リズムに合わせてジャンプ！<br>えりいちゃんのいるリリロゼまで走れ</p>
+    <ul class="how">
+      <li>画面の<b>左半分</b>をタップで<span id="how-l">シャル</span>、<b>右半分</b>で<span id="how-r">チャチャ</span>がジャンプ（パソコンは F と J）</li>
+      <li>障害物がピンクの線に来たらタップ</li>
+      <li>ぴったり <span class="c-cool">COOL!</span>　ずれても飛べたら <span class="c-good">GOOD</span>（早いと early、遅いと late）　ぶつかると <span class="c-itai">ITAI!</span></li>
+      <li>利き手で逆がよければ、下のボタンでシャルとチャチャを入れかえられます</li>
+    </ul>
+    <div class="diffs">
+      <button id="btn-easy" class="diff" type="button" disabled>かんたん<span id="best-easy" class="best"></span></button>
+      <button id="btn-normal" class="diff" type="button" disabled>ちょいむず<span id="best-normal" class="best"></span></button>
+    </div>
+    <button id="swap" class="swap" type="button">シャル：左　チャチャ：右　⇄</button>
+    <div id="loading"><div class="bar"><div id="load-bar"></div></div><p id="load-text" class="small">曲を準備中…</p></div>
+    <div class="offset">
+      <span>判定のずれ調整</span>
+      <button id="off-minus" type="button">−</button><span id="offset-val">0ms</span><button id="off-plus" type="button">＋</button>
+    </div>
+    <p class="hint">たたくのが遅れがちなら＋、早すぎるなら−</p>
+    <button id="btn-edit" class="hide edit" type="button" disabled>譜面をつくる</button>
+    <p class="credit">曲「リリロゼ・ラン」BPM170（オリジナル）</p>
+  </div>
+</div>
+
+<div id="pause" class="panel hide"><div class="box"><h2>ちょっと休けい</h2><p class="blink">タップでつづける</p></div></div>
+
+<div id="result" class="panel hide">
+  <div class="box">
+    <h2>ゴール！</h2>
+    <p id="r-diff" class="small"></p>
+    <table>
+      <tr><th class="c-cool">COOL!</th><td id="r-cool">0</td></tr>
+      <tr><th class="c-good">GOOD</th><td id="r-good">0</td></tr>
+      <tr class="sub"><th><span class="c-early">early</span> / <span class="c-late">late</span></th><td><span id="r-early">0</span> / <span id="r-late">0</span></td></tr>
+      <tr><th class="c-itai">ITAI!</th><td id="r-itai">0</td></tr>
+      <tr><th>最大コンボ</th><td id="r-combo">0</td></tr>
+      <tr><th>スコア</th><td id="r-score">0</td></tr>
+    </table>
+    <p id="r-comment" class="comment"></p>
+    <p id="r-advice" class="advice"></p>
+    <button id="r-apply" class="hide apply" type="button">おすすめにする</button>
+    <p id="r-best" class="small"></p>
+    <div class="row"><button id="again" type="button">もういちど</button><button id="to-title" type="button" class="sub">タイトルへ</button></div>
+  </div>
+</div>
+
+<div id="editor" class="hide"></div>
+
+<script src="js/pix.js"></script>
+<script src="js/side.js"></script>
+<script src="js/td.js"></script>
+<script src="js/view.js"></script>
+<script src="js/song.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>
