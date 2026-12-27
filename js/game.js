@@ -74,6 +74,7 @@
     var D = (SONG.china ? DIFF_C : DIFF)[diffKey];
     var startBeat = opt.startBeat || 0;
     var chart = opt.chart || (window.CHARTS[SONG.id] && window.CHARTS[SONG.id][diffKey]) || [];
+    var he = SONGS.holdError(SONG, diffKey, chart); if (he) { console.error(he); return he; }   // かんたんに長押しがあれば始めない
     st = G.state = {
       mode: 'play', diff: diffKey, D: D, test: !!opt.test, onDone: opt.onDone || null,
       swap: swapped && !opt.test,
@@ -431,7 +432,8 @@
   // ベストは曲ごと（1曲目は今までの記録をそのまま使う）
   // rev = 譜面を差しかえた回数（差しかえた譜面だけ、ベストが新しくなる）
   // 2 = 12/27に作り直した譜面のベスト（前の譜面の記録とまぜない）
-  function bestKey(d, song) { song = song || SONG; var rv = (window.CHARTS[song.id] || {}).rev; return (song.id === 'run' ? 'erh_best_' + d : 'erh_best2_' + song.id + '_' + d) + (rv && rv[d] ? '_v' + rv[d] : ''); }
+  // リリロゼ・ランの中華版かんたんは、前のちょいむずと同じ譜面なので、その記録を引きつぐ
+  function bestKey(d, song) { song = song || SONG; if (song.id === 'run_c' && d === 'easy' && !(window.CHARTS.run_c.rev || {}).easy) return 'erh_best_normal'; var rv = (window.CHARTS[song.id] || {}).rev; return (song.id === 'run' ? 'erh_best_' + d : 'erh_best2_' + song.id + '_' + d) + (rv && rv[d] ? '_v' + rv[d] : ''); }
   function refreshTitle() {
     var any = Object.keys(window.CHARTS).some(function (k) { return ['easy', 'normal'].some(function (d) { return (window.CHARTS[k][d] || []).some(function (n) { return n[2] > n[0]; }); }); });
     $('how-hold').classList.toggle('hide', !any);   // 長押しのある譜面が入ったら、遊び方にも出す
@@ -489,7 +491,8 @@
     $('now-sub').textContent = 'BPM' + SONG.BPM + '・' + mmss(SONG.sec) + (SONG.from ? '・「' + SONG.from + '」の曲' : '') + (SONG.theme === 'dreamy' ? '・みるくとましゅが走る' : '');
     $('ver').classList.toggle('hide', !base.chinaSong);
     $('ver-o').classList.toggle('on', !SONG.china); $('ver-c').classList.toggle('on', !!SONG.china);
-    $('ver-note').textContent = SONG.china ? '中華版は、かんたんでも原曲のちょいむずくらいです' : '';
+    var he = SONGS.holdError(SONG, 'easy', (window.CHARTS[SONG.id] || {}).easy);
+    $('ver-note').textContent = he || (SONG.china ? '中華版は、かんたんでも原曲のちょいむずくらいです' + (SONG.audio ? '（曲は同じで、譜面だけ別）' : '') : '');
     ['easy', 'normal'].forEach(function (d) {
       var b = best(d);
       $('lv-' + d).textContent = 'Lv.' + G.level(SONG, d);
@@ -497,6 +500,7 @@
     });
     var ok = A.ready(SONG.id);
     $('btn-easy').disabled = $('btn-normal').disabled = $('btn-edit').disabled = $('listen').disabled = !ok;
+    if (he) $('btn-easy').disabled = true;
     $('loading').classList.toggle('off', ok);
     $('listen').textContent = listening ? '■ 止める' : '♪ 試聴';
   }
@@ -620,7 +624,8 @@
 
   // エディットからのテストプレイ
   G.testPlay = function (diff, chart, startBeat, onDone) {
-    G.start(diff, { test: true, chart: chart, startBeat: startBeat, onDone: onDone });
+    var he = G.start(diff, { test: true, chart: chart, startBeat: startBeat, onDone: onDone });
+    if (he) return he;
     st.testChart = chart;
   };
   G.userOffset = function () { return userOffsetMs / 1000; };

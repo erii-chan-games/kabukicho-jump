@@ -36,14 +36,15 @@
   var VOL = 1;
   A.prepare = function (song, progress) {
     var c = A.ctx(), my = ++job, k;
-    curId = song.id; buffer = null; VOL = song.id === 'run' ? 0.72 : 1;   // 1曲目だけ元の音が大きめなので、ほかの曲とそろえる
+    var aid = song.audio || song.id;   // 同じ音を使う曲（リリロゼ・ランの中華版）は作り直さない
+    curId = song.id; buffer = null; VOL = aid === 'run' ? 0.72 : 1;   // 1曲目だけ元の音が大きめなので、ほかの曲とそろえる
     if (musicGain) musicGain.gain.value = VOL;
-    for (k = 0; k < cache.length; k++) if (cache[k].id === song.id) { buffer = cache[k].b; cache.push(cache.splice(k, 1)[0]); return Promise.resolve(true); }
+    for (k = 0; k < cache.length; k++) if (cache[k].id === aid) { buffer = cache[k].b; cache.push(cache.splice(k, 1)[0]); return Promise.resolve(true); }
     return song.render({ async: true, sampleRate: 32000, progress: function (p) { if (my === job && progress) progress(p); }, cancelled: function () { return my !== job; } }).then(function (r) {
       if (!c) return false;
       var b = c.createBuffer(r.right ? 2 : 1, r.length, r.sampleRate);
       b.getChannelData(0).set(r.left); if (r.right) b.getChannelData(1).set(r.right);
-      cache.push({ id: song.id, b: b }); if (cache.length > 3) cache.shift();
+      cache.push({ id: aid, b: b }); if (cache.length > 3) cache.shift();
       if (my !== job) return false;
       buffer = b;
       return true;

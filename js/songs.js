@@ -104,8 +104,22 @@
       s = root.SONG; s.id = s.base = 'run'; s.china = false; s.group = d.group; s.from = ''; s.theme = 'lilly'; s.def = d; s.meter = 4; s.swing = 0; s.sec = Math.round(s.endBeat * s.SPB);
     } else s = make(d, false);
     SONGS.list.push(s); SONGS.by[s.id] = s;
+    if (d.id === 'run') {   // 中華版は譜面だけ別。曲はもともと中華ふうなので、同じ音をそのまま使う（audio）
+      var rc = {}; for (var k in s) rc[k] = s[k];
+      rc.id = 'run_c'; rc.china = true; rc.audio = 'run'; s.chinaSong = rc; rc.origin = s; SONGS.by.run_c = rc;
+    }
     if (d.cv) { var c = make(d, true); s.chinaSong = c; c.origin = s; SONGS.by[c.id] = c; }
   });
+  // かんたんには長押しを入れない（通常・中華版とも）。譜面を読む所はどこでも、これで調べる。だめなら知らせる文
+  SONGS.holdError = function (song, diff, chart, lineOf) {
+    if (diff !== 'easy') return '';
+    var bad = (chart || []).filter(function (n) { return n[2] > n[0]; });
+    if (!bad.length) return '';
+    return 'かんたんに長押しは入れられません：' + bad.slice(0, 5).map(function (n) {
+      var k = 0; song.measures.forEach(function (m, i) { if (m.beat <= n[0] + 1e-6) k = i; });
+      var ln = lineOf ? lineOf(n) : 0; return (ln ? ln + '行目（' + (k + 1) + '小節目）' : (k + 1) + '小節目');
+    }).join('、') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + 'か所' : '');
+  };
   root.SONGS = SONGS;
   root.CHARTS = root.CHARTS || {};   // 譜面は js/charts/ に1曲1ファイル
   if (typeof module !== 'undefined' && module.exports) module.exports = SONGS;

@@ -1,7 +1,7 @@
 // editor.js : 譜面エディット（URLに ?edit をつけたときだけタイトルにボタンが出ます）
 (function () {
   'use strict';
-  var TD = window.TD, T = TD.T, A = TD.A, G = TD.G, SONG = G.song();
+  var TD = window.TD, T = TD.T, A = TD.A, G = TD.G, SONGS = window.SONGS, SONG = G.song();
   var E = (TD.E = {});
   var SPB = SONG.SPB, M = SONG.measures;
   var root = document.getElementById('editor');
@@ -82,7 +82,7 @@
     if (!infoEl) return;
     var c = ed.charts[ed.diff].length;
     var draft = !same(ed.charts, official());
-    infoEl.textContent = SONG.title + (SONG.china ? '（中華版）' : '') + ' ・ ' + DNAME[ed.diff] + ' ' + c + 'こ ・ ' + (draft ? 'このブラウザに自動保存中（公式とちがう下書き）' : '公式の譜面と同じ');
+    infoEl.textContent = SONG.title + (SONG.china ? '（中華版）' : '') + ' ・ ' + DNAME[ed.diff] + ' ' + c + 'こ ・ ' + (SONGS.holdError(SONG, ed.diff, ed.charts[ed.diff]) || (draft ? 'このブラウザに自動保存中（公式とちがう下書き）' : '公式の譜面と同じ'));
   }
 
   E.open = function () {
@@ -222,6 +222,7 @@
         stop();
         var from = Math.max(0, Math.floor(snapB(ed.view)));
         var chart = clone(ed.charts[ed.diff]);
+        var he = SONGS.holdError(SONG, ed.diff, chart); if (he) { msg(he, 4000); break; }
         root.classList.add('hide');
         G.testPlay(ed.diff, chart, from, function () {
           root.classList.remove('hide');
@@ -300,6 +301,11 @@
         .map(function (n) { var r = function (v) { return Math.round(v * 1000) / 1000; }; return typeof n[2] === 'number' && n[2] > n[0] ? [r(n[0]), n[1], r(n[2])] : [r(n[0]), n[1]]; });
       sortChart(o[k]);
     });
+    var he = SONGS.holdError(SONG, 'easy', o.easy, function (n) {   // 何行目か
+      var a = s.indexOf('"easy"'), at = s.slice(a).search(new RegExp('\\[\\s*' + String(n[0]).replace('.', '\\.') + '\\s*,\\s*' + n[1] + '\\s*,'));
+      return at < 0 ? 0 : s.slice(0, a + at).split('\n').length;
+    });
+    if (he) throw new Error(he);
     return o;
   }
   function importModal() {
@@ -313,7 +319,7 @@
       if (k === 'x') m.remove();
       if (k === 'ok') {
         try { var o = parseCharts(ta.value); pushUndo(); ed.charts = o; save(); m.remove(); msg('読み込みました'); }
-        catch (er) { msg('読み込めませんでした：' + er.message, 3000); }
+        catch (er) { msg('読み込めませんでした：' + er.message, 5000); }
       }
     });
   }
