@@ -116,7 +116,11 @@
       var d = now - n.t;
       if (d < -st.D.good) break;
       // いちばん古い（先に来た）障害物から判定する
-      if (Math.abs(d) <= st.D.good) { bd = Math.abs(d); best = n; break; }
+      if (Math.abs(d) > st.D.good) continue;
+      if (!best) { bd = Math.abs(d); best = n; if (bd <= 0.09) break; continue; }
+      // 同じ手の連打で1つとばしたとき、次の障害物にぴったりなら次のほうで判定する（ずれが続かないように）
+      if (Math.abs(d) < 0.045) { bd = Math.abs(d); best = n; }
+      break;
     }
     if (best) {
       best.st = 1; best.jt = now;
@@ -372,7 +376,8 @@
   G.show = show; G.hide = hide;
 
   // ベストは曲ごと（1曲目は今までの記録をそのまま使う）
-  function bestKey(d, song) { song = song || SONG; return 'erh_best_' + (song.id === 'run' ? '' : song.id + '_') + d; }
+  // 2 = 12/27に作り直した譜面のベスト（前の譜面の記録とまぜない）
+  function bestKey(d, song) { song = song || SONG; return song.id === 'run' ? 'erh_best_' + d : 'erh_best2_' + song.id + '_' + d; }
   function refreshTitle() {
     $('offset-val').textContent = (userOffsetMs > 0 ? '+' : '') + userOffsetMs + 'ms';
     $('swap').textContent = swapped ? 'チャチャ：左　シャル：右　⇄' : 'シャル：左　チャチャ：右　⇄';
@@ -393,7 +398,10 @@
     var c = window.CHARTS[song.id] && window.CHARTS[song.id][d]; if (!c || c.length < 2) return 0;
     var pk = 0, j = 0, w = 2 / song.SPB;
     for (var i = 0; i < c.length; i++) { while (c[i][0] - c[j][0] > w) j++; pk = Math.max(pk, (i - j + 1) / 2); }
-    return Math.max(1, Math.round(0.8 * c.length / ((c[c.length - 1][0] - c[0][0]) * song.SPB) + 0.4 * pk));
+    // 同じ手の速い連打（0.22秒より短い）が多いほど、少し上げる
+    var last = [-9, -9], jk = 0;
+    c.forEach(function (n) { if ((n[0] - last[n[1]]) * song.SPB < 0.22) jk++; last[n[1]] = n[0]; });
+    return Math.max(1, Math.round(0.8 * c.length / ((c[c.length - 1][0] - c[0][0]) * song.SPB) + 0.4 * pk + 4 * jk / c.length));
   };
   var rowsEl = {};
   function buildList() {
