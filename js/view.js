@@ -192,6 +192,8 @@
     });
   };
 
+  V.crosswalk = function (x, cy) { for (var sx = V.ROAD_L + 6; sx < V.ROAD_R - 6; sx += 10) R(x, sx, cy - 8, 6, 16, '#cfcad8'); };
+
   // dist: 進んだ距離。画面の y = DOGY - (w - dist) が、距離 w の場所
   V.drawCity = function (x, dist, t, goal) {
     // 道
@@ -206,12 +208,17 @@
         if (tw > 0.75) { R(x, qx - 1, qy, 3, 1, 'rgba(255,255,255,0.35)'); R(x, qx, qy - 1, 1, 3, 'rgba(255,255,255,0.35)'); }
       }
     }
-    // 横断歩道（ときどき）
+    // 横断歩道 = 小節線。まん中が、小節の頭にたたく線をちょうど通る
+    if (goal && goal.bars) goal.bars.forEach(function (bw) {
+      var by = Math.round(V.DOGY - (bw - dist));
+      if (by > -20 && by < H + 20) V.crosswalk(x, by);
+    });
+    // タイトルの背景では、ときどき
     var cw0 = Math.floor((dist - 400) / 1200), cw1 = Math.ceil((dist + H) / 1200);
-    for (var ci = cw0; ci <= cw1; ci++) {
+    for (var ci = cw0; !goal && ci <= cw1; ci++) {
       var cwW = ci * 1200 + 600, cy = Math.round(V.DOGY - (cwW - dist));
       if (cy < -20 || cy > H + 20 || ci < 0) continue;
-      for (var sx = V.ROAD_L + 6; sx < V.ROAD_R - 6; sx += 10) R(x, sx, cy, 6, 16, '#cfcad8');
+      V.crosswalk(x, cy);
     }
     // スタートの線
     var sy = Math.round(V.DOGY - (0 - dist)) - 20;

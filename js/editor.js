@@ -16,7 +16,7 @@
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  function official() { return clone((window.CHARTS && window.CHARTS[SONG.id]) || { easy: [], normal: [] }); }
+  function official() { var c = (window.CHARTS && window.CHARTS[SONG.id]) || { easy: [], normal: [] }; return clone({ easy: c.easy, normal: c.normal }); }
   function load() {
     try { var s = window.localStorage.getItem(draftKey()); if (s) { var o = JSON.parse(s); if (o && o.easy && o.normal) return o; } } catch (e) {}
     return official();

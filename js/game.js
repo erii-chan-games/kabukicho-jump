@@ -80,8 +80,10 @@
       fx: [], paused: false, finished: false
     };
     st.total = st.notes.filter(function (n) { return n.st === 0; }).length;
-    st.tStop = SONG.endBeat * SPB;
+    var live = st.notes.filter(function (n) { return n.st === 0; }), t0 = live.length ? live[0].t : 9, t1 = live.length ? live[live.length - 1].t : 0;
+    st.tStop = Math.max(SONG.endBeat * SPB, t1 + 0.35);   // 最後の障害物が遅めでも、ゴールの前にたたける
     st.goal = { w: st.tStop * D.speed + 0.4 * D.speed + V.DOGY - 204 };
+    st.goal.bars = SONG.measures.map(function (m) { return m.beat * SPB * D.speed + V.DOGY - V.HITY; });   // 小節線（横断歩道）の場所
     V.layout(st.goal.w + 200);
     hide('title'); hide('select'); hide('result'); show('hud');
     // はじめの3秒だけ曲名を出す
@@ -90,7 +92,8 @@
     void tag.offsetWidth; tag.classList.add('go');
     var off = startBeat > 0 ? startBeat * SPB - 2.2 : 0;
     A.unlock();
-    A.play(off, 0.12);
+    // 曲の頭に障害物があるときは、道の上から見えてくるぶんだけ、音の前に間をとる
+    A.play(off, t0 - off < 1.9 ? 2 - (t0 - off) : 0.12);
     st.t0Wall = performance.now();
   };
 
@@ -396,6 +399,7 @@
   // むずかしさの目安（1秒あたりの数と、いちばん忙しい2秒から）
   G.level = function (song, d) {
     var c = window.CHARTS[song.id] && window.CHARTS[song.id][d]; if (!c || c.length < 2) return 0;
+    var lv = window.CHARTS[song.id].level; if (lv && lv[d] != null) return lv[d];   // 譜面を書いた人が決めたレベル
     var pk = 0, j = 0, w = 2 / song.SPB;
     for (var i = 0; i < c.length; i++) { while (c[i][0] - c[j][0] > w) j++; pk = Math.max(pk, (i - j + 1) / 2); }
     // 同じ手の速い連打（0.22秒より短い）が多いほど、少し上げる
