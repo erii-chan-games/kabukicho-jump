@@ -167,6 +167,7 @@
   T.OBN = OB.length;
 
   T.build = function () {
+    T.buildRails();
     T.shar = frames(drawSharTop, 22, 32, SHAR_PAL, '#6d5a66');
     T.cha = frames(drawChaTop, 20, 30, CHA_PAL, '#3d1a08');
     T.milk = frames(drawUsaTop(USA.milk), 22, 36, usaPal(USA.milk), '#5a4a56');
@@ -175,6 +176,81 @@
     T.obSmall = OB.map(function (o) { return TD.pix(o.w, o.h, o.draw, { outline: null, threshold: 90 }); });
     // 星（いたい！）
     T.star = TD.pix(7, 7, function (x) { poly(x, [3.5, 0, 4.5, 2.5, 7, 3, 5, 4.5, 5.5, 7, 3.5, 5.5, 1.5, 7, 2, 4.5, 0, 3, 2.5, 2.5], '#ffe07a'); }, { outline: '#a0105a' });
+  };
+  // ---- 長押しの道（細くて乗れそうなもの。16ドットごとのくり返しで、いくらでものびる） ----
+  // fly = ぶつかったときの飛び方（spin くるくる、flut ひらひら、puff ぽふっと消える）
+  var RW = 32, RAIL = {
+    lilly: [
+      { name: '足場板', fly: 'spin', draw: function (x) {
+        rect(x, 4, 0, 24, 16, '#1a1424'); rect(x, 5, 0, 10, 16, '#c08a4c'); rect(x, 17, 0, 10, 16, '#b57e42'); rect(x, 15, 0, 2, 16, '#5a3a1e');
+        rect(x, 5, 0, 1, 16, '#e0b070'); rect(x, 17, 0, 1, 16, '#d8a462'); rect(x, 9, 1, 1, 6, '#94642f'); rect(x, 12, 8, 1, 6, '#94642f'); rect(x, 21, 5, 1, 7, '#8c5c2a'); rect(x, 24, 0, 1, 4, '#8c5c2a');
+        rect(x, 4, 13, 24, 3, '#6a707a'); rect(x, 5, 13, 22, 1, '#c8ced8'); rect(x, 7, 14, 1, 1, '#2a2e38'); rect(x, 24, 14, 1, 1, '#2a2e38');
+      } },
+      { name: '縁石', fly: 'spin', draw: function (x) {
+        rect(x, 6, 0, 20, 16, '#1a1424'); rect(x, 7, 0, 18, 8, '#b4b2be'); rect(x, 7, 8, 18, 7, '#ffcc33'); rect(x, 7, 15, 18, 1, '#6a6674');
+        rect(x, 7, 0, 3, 15, 'rgba(255,255,255,0.45)'); rect(x, 22, 0, 3, 15, 'rgba(0,0,0,0.22)'); rect(x, 13, 3, 1, 1, '#8a8896'); rect(x, 18, 5, 1, 1, '#8a8896'); rect(x, 15, 11, 1, 1, '#c89a1a');
+      } },
+      { name: 'はしご', fly: 'spin', draw: function (x) {
+        rect(x, 7, 0, 5, 16, '#1a1424'); rect(x, 20, 0, 5, 16, '#1a1424'); rect(x, 8, 0, 3, 16, '#e8eef6'); rect(x, 21, 0, 3, 16, '#e8eef6'); rect(x, 10, 0, 1, 16, '#8a98ac'); rect(x, 23, 0, 1, 16, '#8a98ac');
+        rect(x, 5, 5, 22, 6, '#1a1424'); rect(x, 6, 6, 20, 4, '#e8eef6'); rect(x, 6, 9, 20, 1, '#8a98ac');
+      } },
+      { name: 'のぼり旗', fly: 'flut', draw: function (x) {
+        rect(x, 5, 0, 3, 16, '#1a1424'); rect(x, 5, 0, 2, 16, '#f0f0f4');
+        rect(x, 8, 0, 19, 16, '#1a1424'); rect(x, 8, 0, 18, 16, '#d8243c'); rect(x, 8, 0, 2, 16, '#a81428'); rect(x, 24, 0, 2, 16, '#ffd23d');
+        rect(x, 5, 1, 5, 2, '#f0f0f4');
+        rect(x, 13, 3, 8, 1, '#ffffff'); rect(x, 13, 7, 8, 1, '#ffffff'); rect(x, 16, 2, 2, 9, '#ffffff'); rect(x, 13, 11, 3, 1, '#ffffff'); rect(x, 18, 11, 3, 1, '#ffffff');
+      } }
+    ],
+    dreamy: [
+      { name: 'リボンの道', fly: 'flut', draw: function (x) {
+        rect(x, 5, 0, 22, 16, '#c85a8c'); rect(x, 6, 0, 20, 16, '#ff9ec8'); rect(x, 8, 0, 16, 16, '#ffc2dc'); rect(x, 7, 0, 1, 16, '#ffffff'); rect(x, 24, 0, 1, 16, '#ffffff');
+        rect(x, 15, 3, 2, 2, '#ff7ab4'); rect(x, 11, 1, 4, 5, '#ff7ab4'); rect(x, 17, 1, 4, 5, '#ff7ab4'); rect(x, 13, 3, 1, 1, '#c85a8c'); rect(x, 18, 3, 1, 1, '#c85a8c'); rect(x, 12, 9, 1, 1, '#ffffff'); rect(x, 19, 12, 1, 1, '#ffffff');
+      } },
+      { name: '雲の道', fly: 'puff', draw: function (x) {
+        [[8, 4, 5.5], [23, 5, 5.5], [9, 12, 5.5], [23, 13, 5.5], [8, 20, 5.5], [23, -3, 5.5], [8, -4, 5.5], [23, 21, 5.5]].forEach(function (c) { ell(x, c[0], c[1], c[2], c[2], '#6fb4e0'); });
+        [[8.5, 4, 4.5], [22.5, 5, 4.5], [9.5, 12, 4.5], [22.5, 13, 4.5], [8.5, 20, 4.5], [22.5, -3, 4.5], [8.5, -4, 4.5], [22.5, 21, 4.5]].forEach(function (c) { ell(x, c[0], c[1], c[2], c[2], '#e8f6ff'); });
+        rect(x, 9, 0, 14, 16, '#ffffff'); rect(x, 13, 5, 4, 1, '#cfe8f8'); rect(x, 17, 12, 4, 1, '#cfe8f8');
+      } },
+      { name: '虹の橋', fly: 'puff', draw: function (x) {
+        rect(x, 5, 0, 22, 16, '#3a3a78'); ['#ff8a9c', '#ffc27a', '#fff08a', '#9ce8a8', '#8ad0ff'].forEach(function (c, i) { rect(x, 6 + i * 4, 0, 4, 16, c); });
+        rect(x, 11, 3, 1, 3, '#ffffff'); rect(x, 10, 4, 3, 1, '#ffffff'); rect(x, 21, 10, 1, 3, '#ffffff'); rect(x, 20, 11, 3, 1, '#ffffff');
+      } }
+    ]
+  };
+  T.buildRails = function () {
+    T.rails = {};
+    Object.keys(RAIL).forEach(function (th) { T.rails[th] = RAIL[th].map(function (r) { var c = TD.mk(RW, 16); r.draw(c.getContext('2d')); return { name: r.name, fly: r.fly, img: c }; }); });
+    // 始まりの印（どの道でも同じ）
+    T.railHead = TD.mk(48, 13); var x = T.railHead.getContext('2d'), i, k;
+    rect(x, 0, 0, 48, 13, '#3a1030'); rect(x, 1, 1, 46, 11, '#ffffff'); rect(x, 2, 2, 44, 9, '#ff4fa0');
+    for (i = 0; i < 3; i++) for (k = 0; k < 5; k++) { rect(x, 9 + i * 15 - k, 4 + k, 2, 2, '#ffffff'); rect(x, 9 + i * 15 + k, 4 + k, 2, 2, '#ffffff'); }
+  };
+  T.railKind = function (beat, lane, n) { return Math.floor((Math.sin(Math.round(beat * 12) * 12.9898 + lane * 78.233) * 43758.5453 % 1 + 1) % 1 * n); };
+  // 道を1本描く。y0 = 始まり（下）、y1 = 終わり（上）、on = 乗っている最中
+  T.drawRail = function (x, rail, cx, y0, y1, on, t) {
+    var top = Math.max(-20, Math.round(y1)), bot = Math.min(340, Math.round(y0)), y, off, h;
+    if (bot > top) {
+      x.fillStyle = on ? 'rgba(255,224,122,0.34)' : 'rgba(255,255,255,0.13)'; x.fillRect(cx - 23, top, 46, bot - top);
+      for (y = top; y < bot; y += h) { off = ((y - Math.round(y1)) % 16 + 16) % 16; h = Math.min(16 - off, bot - y); x.drawImage(rail.img, 0, off, RW, h, cx - RW / 2, y, RW, h); }
+      var col = on ? '#ffe07a' : '#ff86b4'; rect(x, cx - 23, top, 1, bot - top, col); rect(x, cx + 22, top, 1, bot - top, col);
+    }
+    // 終わりの印
+    y = Math.round(y1); if (y > -10 && y < 330) { rect(x, cx - 23, y - 2, 46, 5, '#3a1030'); rect(x, cx - 22, y - 1, 44, 3, on ? '#ffe07a' : '#ffffff'); }
+    y = Math.round(y0); if (y > -10 && y < 330) x.drawImage(T.railHead, cx - 24, y - 6);
+  };
+  // ぶつかって飛んでいく（u = 0〜1）
+  T.flyRail = function (x, rail, cx, y0, y1, dir, u) {
+    var top = Math.max(-16, y1), bot = Math.min(336, y0), k = 0, y;
+    x.save();
+    for (y = bot; y > top; y -= 16, k++) {
+      var h = Math.min(16, y - top), s = (k % 3 - 1), a = Math.max(0, 1 - u);
+      x.globalAlpha = a; x.setTransform(1, 0, 0, 1, 0, 0);
+      if (rail.fly === 'puff') { var z = 1 + u * 1.1; x.translate(cx + dir * u * (18 + k % 4 * 9) + s * u * 10, y - h / 2 - u * 14); x.scale(z, z); x.globalAlpha = a * a; }
+      else if (rail.fly === 'flut') { x.translate(cx + dir * u * 74 + Math.sin(u * 9 + k * 0.7) * 11, y - h / 2 - u * (40 + k % 3 * 12)); x.rotate(Math.sin(u * 8 + k * 0.6) * 0.7 * u * 2); }
+      else { x.translate(cx + dir * u * (80 + k % 4 * 16), y - h / 2 - u * 70 + u * u * 110 + s * u * 24); x.rotate(dir * u * (4 + k % 3 * 2)); }
+      x.drawImage(rail.img, 0, 0, RW, h, -RW / 2, -h / 2, RW, h);
+    }
+    x.restore();
   };
   T.obKind = function (beat, lane) {
     var n = Math.round(beat * 4) * 7 + lane * 13 + 5;

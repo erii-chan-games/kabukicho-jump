@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1228">
+<link rel="stylesheet" href="style.css?v=1228b">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -27,6 +27,7 @@
       <li>画面の<b>左半分</b>をタップで<span id="how-l">シャル</span>、<b>右半分</b>で<span id="how-r">チャチャ</span>がジャンプ（パソコンは F と J）</li>
       <li>障害物が点線に来たらタップ</li>
       <li>ぴったり <span class="c-cool">COOL!</span>　ずれても飛べたら <span class="c-good">GOOD</span>（早いと early、遅いと late）　ぶつかると <span class="c-itai">ITAI!</span></li>
+      <li id="how-hold" class="hide">長い道は<b>押したまま</b>。乗っているあいだに離すと ITAI!（終わったあとは押したままでもOK）</li>
       <li>利き手で逆がよければ、下のボタンでシャルとチャチャを入れかえられます</li>
     </ul>
     <button id="go-select" class="play" type="button">曲をえらぶ</button>
@@ -83,44 +84,44 @@
 
 <div id="editor" class="hide"></div>
 
-<script src="js/pix.js?v=1228"></script>
-<script src="js/side.js?v=1228"></script>
-<script src="js/td.js?v=1228"></script>
-<script src="js/view.js?v=1228"></script>
-<script src="js/song.js?v=1228"></script>
-<script src="js/bgm.js?v=1228"></script>
-<script src="js/songs.js?v=1228"></script>
-<script src="js/charts/run.js?v=1228"></script>
-<script src="js/charts/anthem.js?v=1228"></script>
-<script src="js/charts/anthem_c.js?v=1228"></script>
-<script src="js/charts/boyon.js?v=1228"></script>
-<script src="js/charts/dash.js?v=1228"></script>
-<script src="js/charts/fuwafuwa.js?v=1228"></script>
-<script src="js/charts/fuwafuwa_c.js?v=1228"></script>
-<script src="js/charts/gunki.js?v=1228"></script>
-<script src="js/charts/gunki_c.js?v=1228"></script>
-<script src="js/charts/kirakira.js?v=1228"></script>
-<script src="js/charts/kirakira_c.js?v=1228"></script>
-<script src="js/charts/monban.js?v=1228"></script>
-<script src="js/charts/monban_c.js?v=1228"></script>
-<script src="js/charts/order.js?v=1228"></script>
-<script src="js/charts/order_c.js?v=1228"></script>
-<script src="js/charts/osusume.js?v=1228"></script>
-<script src="js/charts/pokapoka.js?v=1228"></script>
-<script src="js/charts/rose.js?v=1228"></script>
-<script src="js/charts/rose_c.js?v=1228"></script>
-<script src="js/charts/shoka.js?v=1228"></script>
-<script src="js/charts/sleep.js?v=1228"></script>
-<script src="js/charts/sleep_c.js?v=1228"></script>
-<script src="js/charts/toccata.js?v=1228"></script>
-<script src="js/charts/toccata_c.js?v=1228"></script>
-<script src="js/charts/wanwan.js?v=1228"></script>
-<script src="js/charts/yumemijo.js?v=1228"></script>
-<script src="js/charts/yumemijo_c.js?v=1228"></script>
-<script src="js/charts/yumemiru.js?v=1228"></script>
-<script src="js/charts/yumemiru_c.js?v=1228"></script>
-<script src="js/audio.js?v=1228"></script>
-<script src="js/game.js?v=1228"></script>
-<script src="js/editor.js?v=1228"></script>
+<script src="js/pix.js?v=1228b"></script>
+<script src="js/side.js?v=1228b"></script>
+<script src="js/td.js?v=1228b"></script>
+<script src="js/view.js?v=1228b"></script>
+<script src="js/song.js?v=1228b"></script>
+<script src="js/bgm.js?v=1228b"></script>
+<script src="js/songs.js?v=1228b"></script>
+<script src="js/charts/run.js?v=1228b"></script>
+<script src="js/charts/anthem.js?v=1228b"></script>
+<script src="js/charts/anthem_c.js?v=1228b"></script>
+<script src="js/charts/boyon.js?v=1228b"></script>
+<script src="js/charts/dash.js?v=1228b"></script>
+<script src="js/charts/fuwafuwa.js?v=1228b"></script>
+<script src="js/charts/fuwafuwa_c.js?v=1228b"></script>
+<script src="js/charts/gunki.js?v=1228b"></script>
+<script src="js/charts/gunki_c.js?v=1228b"></script>
+<script src="js/charts/kirakira.js?v=1228b"></script>
+<script src="js/charts/kirakira_c.js?v=1228b"></script>
+<script src="js/charts/monban.js?v=1228b"></script>
+<script src="js/charts/monban_c.js?v=1228b"></script>
+<script src="js/charts/order.js?v=1228b"></script>
+<script src="js/charts/order_c.js?v=1228b"></script>
+<script src="js/charts/osusume.js?v=1228b"></script>
+<script src="js/charts/pokapoka.js?v=1228b"></script>
+<script src="js/charts/rose.js?v=1228b"></script>
+<script src="js/charts/rose_c.js?v=1228b"></script>
+<script src="js/charts/shoka.js?v=1228b"></script>
+<script src="js/charts/sleep.js?v=1228b"></script>
+<script src="js/charts/sleep_c.js?v=1228b"></script>
+<script src="js/charts/toccata.js?v=1228b"></script>
+<script src="js/charts/toccata_c.js?v=1228b"></script>
+<script src="js/charts/wanwan.js?v=1228b"></script>
+<script src="js/charts/yumemijo.js?v=1228b"></script>
+<script src="js/charts/yumemijo_c.js?v=1228b"></script>
+<script src="js/charts/yumemiru.js?v=1228b"></script>
+<script src="js/charts/yumemiru_c.js?v=1228b"></script>
+<script src="js/audio.js?v=1228b"></script>
+<script src="js/game.js?v=1228b"></script>
+<script src="js/editor.js?v=1228b"></script>
 </body>
 </html>

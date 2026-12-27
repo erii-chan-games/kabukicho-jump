@@ -28,6 +28,7 @@
   G.names = function () { var t = theme(); return { l: t.l, r: t.r, shop: t.shop }; };
   G.song = function () { return SONG; };
   var AIR = 0.42;
+  var EARLY = 0.15;   // 長押し：終わりより、これだけ早く離してもOK（短い長押しでは長さの半分まで）
   var $ = function (id) { return document.getElementById(id); };
 
   // ---- 画面の大きさ ----
@@ -59,7 +60,10 @@
 
   function buildNotes(chart, startBeat, mirror) {
     var ns = (chart || []).map(function (c) {
-      return { b: c[0], l: mirror ? 1 - c[1] : c[1], t: c[0] * SPB, k: c.length > 2 && c[2] != null ? c[2] : T.obKind(c[0], c[1]), st: c[0] < startBeat - 0.01 ? 3 : 0, jt: 0 };
+      // c = [拍, レーン] または [拍, レーン, 離す拍]（長押し）。st: 0まだ 1たたいた 2いたい 3テストで飛ばした。h: 1乗っている最中 2乗りきった
+      var hold = c[2] > c[0], n = { b: c[0], l: mirror ? 1 - c[1] : c[1], t: c[0] * SPB, e: (hold ? c[2] : c[0]) * SPB, hold: hold, h: 0, k: hold ? T.railKind(c[0], c[1], T.rails[SONG.theme].length) : T.obKind(c[0], c[1]), st: c[0] < startBeat - 0.01 ? 3 : 0, jt: 0 };
+      n.grace = Math.min(EARLY, (n.e - n.t) / 2);
+      return n;
     });
     ns.sort(function (a, b) { return a.t - b.t || a.l - b.l; });
     return ns;
@@ -79,8 +83,9 @@
       dogs: [{ jt: -9, ht: -9, flash: -9 }, { jt: -9, ht: -9, flash: -9 }],
       fx: [], paused: false, finished: false
     };
-    st.total = st.notes.filter(function (n) { return n.st === 0; }).length;
-    var live = st.notes.filter(function (n) { return n.st === 0; }), t0 = live.length ? live[0].t : 9, t1 = live.length ? live[live.length - 1].t : 0;
+    st.total = st.notes.reduce(function (a, n) { return a + (n.st === 0 ? (n.hold ? 2 : 1) : 0); }, 0);   // 長押しは、乗るときと降りるときで2つ
+    press[0] = {}; press[1] = {};
+    var live = st.notes.filter(function (n) { return n.st === 0; }), t0 = live.length ? live[0].t : 9, t1 = Math.max.apply(null, live.map(function (n) { return n.e; }).concat(0));
     st.tStop = Math.max(SONG.endBeat * SPB, t1 + 0.35);   // 最後の障害物が遅めでも、ゴールの前にたたける
     st.goal = { w: st.tStop * D.speed + 0.4 * D.speed + V.DOGY - 204 };
     st.goal.bars = SONG.measures.map(function (m) { return m.beat * SPB * D.speed + V.DOGY - V.HITY; });   // 小節線（横断歩道）の場所
@@ -135,8 +140,36 @@
         pop(lane, 'GOOD', now, dd < 0 ? 'early' : 'late'); A.sfx('good', lane);
       }
       st.combo++; if (st.combo > st.maxCombo) st.maxCombo = st.combo;
+      if (best.hold) best.h = 1;
     }
   }
+  // 長押し：いま押している指やキー（レーンごと）。free = 押しているかどうかを問わない（中断のあとなど）
+  var press = [{}, {}];
+  function riding(lane) { return st.notes ? st.notes.filter(function (n) { return n.l === lane && n.h === 1; }) : []; }
+  function down(lane, id) { press[lane][id] = 1; tap(lane); }
+  function up(id) {
+    [0, 1].forEach(function (lane) {
+      if (!press[lane][id]) return;
+      delete press[lane][id];
+      if (Object.keys(press[lane]).length || st.mode !== 'play' || st.paused) return;
+      release(lane);
+    });
+  }
+  function release(lane) {
+    var now = A.songTime(userOffsetMs / 1000);
+    riding(lane).forEach(function (n) { if (n.free) return; if (now >= n.e - n.grace) rideEnd(n, now); else crash(n, now); });
+  }
+  function rideEnd(n, now) {   // 乗りきった：出口はいつもCOOL
+    n.h = 2; st.cool++; st.combo++; if (st.combo > st.maxCombo) st.maxCombo = st.combo;
+    pop(n.l, 'COOL!', now); A.sfx('cool', n.l);
+  }
+  function crash(n, now) {   // ぶつかった・早く離しすぎた：1回だけITAI!で、もう押さなくてよい
+    n.st = 2; n.h = 0; n.jt = now;
+    st.itai++; st.combo = 0; st.dogs[n.l].ht = now;
+    pop(n.l, 'ITAI!', now); A.sfx('itai', n.l);
+  }
+  // 画面が止まった・指を取り上げられたときは、離したことにしない（乗っている分は最後まで乗れる）
+  function letFree() { [0, 1].forEach(function (l) { press[l] = {}; riding(l).forEach(function (n) { n.free = true; }); }); }
   function pop(lane, txt, now, sub) { st.fx.push({ kind: 'txt', lane: lane, txt: txt, t: now, sub: sub }); }
 
   var KEYL = { KeyF: 1, KeyD: 1, KeyA: 1, KeyS: 1, ArrowLeft: 1, KeyZ: 1 };
@@ -146,28 +179,32 @@
     if (e.repeat) return;
     if (st.mode === 'play') {
       if (st.paused) { resume(); e.preventDefault(); return; }
-      if (KEYL[e.code]) { tap(0); e.preventDefault(); }
-      else if (KEYR[e.code]) { tap(1); e.preventDefault(); }
+      if (KEYL[e.code]) { down(0, e.code); e.preventDefault(); }
+      else if (KEYR[e.code]) { down(1, e.code); e.preventDefault(); }
       else if (e.code === 'Escape') quit();
     }
   });
-  cv.addEventListener('pointerdown', function (e) {
-    if (st.mode !== 'play') return;
-    e.preventDefault();
-    if (st.paused) { resume(); return; }
-    tap(e.clientX < window.innerWidth / 2 ? 0 : 1);
-  });
+  window.addEventListener('keyup', function (e) { up(e.code); });
   document.addEventListener('pointerdown', function (e) {
     // 盤面の外（横の余白）をたたいてもOK
-    if (st.mode !== 'play' || e.target === cv || e.target.closest('button')) return;
+    if (st.mode !== 'play' || e.target.closest('button')) return;
     e.preventDefault();
     if (st.paused) { resume(); return; }
-    tap(e.clientX < window.innerWidth / 2 ? 0 : 1);
+    try { cv.setPointerCapture(e.pointerId); } catch (er) {}   // 外で離しても分かるように
+    down(e.clientX < window.innerWidth / 2 ? 0 : 1, 'p' + e.pointerId);
   }, { passive: false });
+  document.addEventListener('pointerup', function (e) { up('p' + e.pointerId); });
+  document.addEventListener('pointercancel', function (e) {
+    var id = 'p' + e.pointerId; [0, 1].forEach(function (l) { if (press[l][id]) { delete press[l][id]; riding(l).forEach(function (n) { n.free = true; }); } });
+  });
+  window.addEventListener('blur', letFree);
+  // スマホで長押ししても、拡大・文字の選択・メニューが出ないように
+  document.addEventListener('touchstart', function (e) { if (st.mode === 'play' && !e.target.closest('button') && e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', function (e) { if (st.mode === 'play') e.preventDefault(); });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && st.mode === 'play' && !st.paused) pause();
   });
-  function pause() { st.paused = true; A.suspend(true); show('pause'); }
+  function pause() { letFree(); st.paused = true; A.suspend(true); show('pause'); }
   function resume() { st.paused = false; A.suspend(false); hide('pause'); }
   function quit() {
     A.stop(); hide('pause'); hide('hud');
@@ -176,7 +213,7 @@
     if (cb) cb(null); else G.select();
   }
   G.quit = quit;
-  G._step = function () { step(); }; G._tap = tap;   // テスト用
+  G._step = function () { step(); }; G._tap = tap; G._down = down; G._up = up;   // テスト用
 
   // ---- 1コマ ----
   function step() {
@@ -188,14 +225,9 @@
     var lateBy = Math.max(D.good, st.passOff) + 0.01;
     for (var i = 0; i < st.notes.length; i++) {
       var n = st.notes[i];
-      if (n.t > now) break;
-      if (n.st === 0 && now > n.t + lateBy) {
-        n.st = 2; n.jt = now;
-        st.itai++; st.combo = 0;
-        st.dogs[n.l].ht = now;
-        pop(n.l, 'ITAI!', now);
-        A.sfx('itai', n.l);
-      }
+      if (n.t > now + D.good) break;
+      if (n.h === 1 && now >= n.e) rideEnd(n, now);   // 押したまま最後まで来た。このあと押し続けていてもよい
+      if (n.st === 0 && now > n.t + lateBy) crash(n, now);
     }
     if (st.mode === 'play' && now > st.tStop + 0.2) {
       st.mode = 'goal'; st.gt0 = now;
@@ -241,6 +273,7 @@
       V.LANE_X.forEach(function (lx, li) {
         var dg = st.dogs[li];
         var fl = Math.max(0, 1 - (now - dg.flash) / 0.18);
+        if (riding(li).length) fl = Math.max(fl, 0.75);
         if (fl > 0) { ctx.fillStyle = 'rgba(' + th.glow + ',' + (0.22 * fl) + ')'; ctx.fillRect(lx - 26, 0, 52, H); }
         var pulse = (beat % 1) < 0.15 ? 1 : 0;
         ctx.strokeStyle = pulse ? '#ffe07a' : th.line; ctx.lineWidth = 1;
@@ -248,10 +281,24 @@
       });
     }
 
+    // 長押しの道（障害物より下に描く）
+    var under = [false, false];
+    st.notes.forEach(function (n) {
+      if (!n.hold || n.st === 3) return;
+      var y0 = V.HITY - (n.t - now) * D.speed, y1 = V.HITY - (n.e - now) * D.speed, rail = T.rails[SONG.theme][n.k], lx = V.LANE_X[n.l];
+      if (n.st === 2) {
+        var u = (now - n.jt) / 0.75, j0 = V.HITY - (n.t - n.jt) * D.speed, j1 = V.HITY - (n.e - n.jt) * D.speed;
+        if (u < 1 && u >= 0) T.flyRail(ctx, rail, lx, j0, j1, n.l ? 1 : -1, u);
+        return;
+      }
+      if (y0 < -20 || y1 > H + 20) return;
+      T.drawRail(ctx, rail, lx, y0, y1, n.h === 1, now);
+      if (n.st === 1 && y0 > V.DOGY - 4 && y1 < V.DOGY + 2) under[n.l] = true;   // いま足もとに道がある
+    });
     // 障害物
     for (var i = 0; i < st.notes.length; i++) {
       var n = st.notes[i];
-      if (n.st === 3) continue;
+      if (n.st === 3 || n.hold) continue;
       var y = V.HITY - (n.t - now) * D.speed;
       if (y < -40) break;
       if (y > H + 40) continue;
@@ -278,13 +325,16 @@
       if (st.mode === 'goal' && g > 0) { x0 = x0 + ((li ? 104 : 76) - x0) * gp; y0 = V.DOGY + (gb + 18 - V.DOGY) * gp; }
       var ua = now - dg.jt, air = (st.mode === 'play' && ua >= 0 && ua < AIR) ? Math.sin(Math.PI * ua / AIR) : 0;
       if (st.mode === 'goal' && g > 1.0) air = Math.abs(Math.sin((g - 1) * 7)) * 0.4;
+      // 長押しの道の上では、少し高い所をトコトコ走る。道が切れたら、ぴょんと降りる
+      if (st.mode === 'play' && under[li]) { dg.ride = now; air = Math.max(air, 0.42); }
+      else if (dg.ride > 0 && now - dg.ride < 0.22 && now >= dg.ride && air < 0.3) air = Math.max(air, 0.42 + 0.3 * Math.sin(Math.PI * (now - dg.ride) / 0.22) - 0.42 * (now - dg.ride) / 0.22);
       var hurt = st.mode === 'play' && now - dg.ht < 0.45 && now >= dg.ht;
       // かげ
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath(); ctx.ellipse(x0, y0 + set.h / 2 - 3, 7 - air * 2, 3, 0, 0, Math.PI * 2); ctx.fill();
       var fr;
       if (hurt) fr = set.hurt;
-      else if (air > 0.05) fr = set.jump;
+      else if (air > 0.05 && !(under[li] && air <= 0.42)) fr = set.jump;
       else fr = set.run[((Math.floor(beat * (st.mode === 'goal' && gp >= 1 ? 1 : 2) * 2) % 4) + 4) % 4];
       var sc = 1 + air * 0.38;
       var shake = hurt ? Math.round(Math.sin(now * 60) * 2) : 0;
@@ -379,9 +429,12 @@
   G.show = show; G.hide = hide;
 
   // ベストは曲ごと（1曲目は今までの記録をそのまま使う）
+  // rev = 譜面を差しかえた回数（差しかえた譜面だけ、ベストが新しくなる）
   // 2 = 12/27に作り直した譜面のベスト（前の譜面の記録とまぜない）
-  function bestKey(d, song) { song = song || SONG; return song.id === 'run' ? 'erh_best_' + d : 'erh_best2_' + song.id + '_' + d; }
+  function bestKey(d, song) { song = song || SONG; var rv = (window.CHARTS[song.id] || {}).rev; return (song.id === 'run' ? 'erh_best_' + d : 'erh_best2_' + song.id + '_' + d) + (rv && rv[d] ? '_v' + rv[d] : ''); }
   function refreshTitle() {
+    var any = Object.keys(window.CHARTS).some(function (k) { return ['easy', 'normal'].some(function (d) { return (window.CHARTS[k][d] || []).some(function (n) { return n[2] > n[0]; }); }); });
+    $('how-hold').classList.toggle('hide', !any);   // 長押しのある譜面が入ったら、遊び方にも出す
     $('offset-val').textContent = (userOffsetMs > 0 ? '+' : '') + userOffsetMs + 'ms';
     $('swap').textContent = swapped ? 'チャチャ：左　シャル：右　⇄' : 'シャル：左　チャチャ：右　⇄';
     $('how-l').textContent = swapped ? 'チャチャ' : 'シャル';

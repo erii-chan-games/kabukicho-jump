@@ -136,14 +136,16 @@
     for (var i = 0; i < c.length; i++) if (Math.abs(c[i][0] - b) < 0.01 && c[i][1] === l) return i;
     return -1;
   }
+  function inHold(b, l) { return ed.charts[ed.diff].some(function (n) { return n[1] === l && n[2] > n[0] && b > n[0] - 0.01 && b < n[2] + 0.01; }); }
   function toggle(b, l) {
     pushUndo();
     var i = findNote(b, l), c = ed.charts[ed.diff];
+    if (i < 0 && inHold(b, l)) { ed.undo.pop(); msg('長押しの途中には置けません（長押しは txt で直せます）', 2600); return; }
     if (i >= 0) c.splice(i, 1); else { c.push([b, l]); sortChart(c); }
     save();
   }
   function addIfEmpty(b, l) {
-    if (findNote(b, l) >= 0) return;
+    if (findNote(b, l) >= 0 || inHold(b, l)) return;
     pushUndo();
     ed.charts[ed.diff].push([b, l]); sortChart(ed.charts[ed.diff]); save();
     flash[l] = performance.now();
@@ -252,7 +254,7 @@
       if (cur.length) lines.push('    ' + cur.join(', '));
       return '[\n' + lines.join(',\n') + '\n  ]';
     }
-    return '// 「' + SONG.title + '」' + (SONG.china ? '中華版' : '') + 'の譜面。[拍, レーン] の並び（レーン 0 = 左、1 = 右。1拍 = 4分音符）\n' +
+    return '// 「' + SONG.title + '」' + (SONG.china ? '中華版' : '') + 'の譜面。[拍, レーン] の並び（レーン 0 = 左、1 = 右。1拍 = 4分音符。3つめの数字があれば長押しで、離す拍）\n' +
       '// 「譜面をつくる」画面の「書き出し」で作れます。\n' +
       'window.CHARTS[' + JSON.stringify(SONG.id) + '] = {\n  "easy": ' + arr(c.easy) + ',\n  "normal": ' + arr(c.normal) + '\n};\n';
   }
@@ -295,7 +297,7 @@
     ['easy', 'normal'].forEach(function (k) {
       if (!Array.isArray(o[k])) throw new Error(k + ' がありません');
       o[k] = o[k].filter(function (n) { return Array.isArray(n) && typeof n[0] === 'number' && (n[1] === 0 || n[1] === 1); })
-        .map(function (n) { return [Math.round(n[0] * 1000) / 1000, n[1]]; });
+        .map(function (n) { var r = function (v) { return Math.round(v * 1000) / 1000; }; return typeof n[2] === 'number' && n[2] > n[0] ? [r(n[0]), n[1], r(n[2])] : [r(n[0]), n[1]]; });
       sortChart(o[k]);
     });
     return o;
@@ -388,6 +390,13 @@
     cx.imageSmoothingEnabled = false;
     for (var i = 0; i < c.length; i++) {
       var n = c[i], yn = beatToY(n[0]);
+      if (n[2] > n[0]) {   // 長押し
+        var ye2 = beatToY(n[2]); if (ye2 > h + 30 || yn < -30) continue;
+        var rl = T.rails[SONG.theme], ri = rl[T.railKind(n[0], n[1], rl.length)].img, rx = L.x[n[1]] + L.w / 2;
+        for (var ry = ye2; ry < yn; ry += 16) { var rh = Math.min(16, yn - ry); if (ry > -20 && ry < h + 20) cx.drawImage(ri, 0, 0, 32, rh, Math.round(rx - 16), ry, 32, rh); }
+        cx.fillStyle = NOTE_COL[n[1]]; cx.fillRect(L.x[n[1]] + 3, Math.round(ye2) - 1, L.w - 6, 3); cx.drawImage(T.railHead, Math.round(rx - 24), Math.round(yn - 6));
+        continue;
+      }
       if (yn < -30 || yn > h + 30) continue;
       var img = T.obSmall[T.obKind(n[0], n[1])];
       var sc = Math.min(1.6, (L.w - 14) / img.width, Math.max(0.6, ed.ppb * ed.snap / img.height));
