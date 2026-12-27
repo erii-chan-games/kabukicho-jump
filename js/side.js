@@ -206,7 +206,9 @@
 
   // ---------------- 女の子（正面） ----------------
   // 共通の制服（赤茶チェック・オリーブの縁・白襟）
+  var DREAMY = false;   // どりちゅみの制服（水色と白のストライプ）で描くか
   function plaid(x, ox, oy, w, h) {
+    if (DREAMY) { rect(x, ox, oy, w, h, '#a6d8f0'); for (var q = 0; q < w; q += 4) rect(x, ox + q, oy, 2, h, '#ffffff'); return; }
     rect(x, ox, oy, w, h, '#a8343a');
     for (var i = 0; i < w; i += 4) rect(x, ox + i, oy, 1, h, '#6e2626');
     for (var j = 0; j < h; j += 4) rect(x, ox, oy + j, w, 1, '#6e2626');
@@ -222,7 +224,11 @@
   // girl: {hair, hair2, style:'twin'|'bob'|'braid'|'long', ribbon, acc, tie:'bow'|'tie', pose:'idle'|'wave'|'hug'|'cheer', blink, legs}
   function drawGirl(x, g) {
     var cx = 18;
-    var pose = g.pose || 'idle';
+    var pose = g.pose || 'idle', D = DREAMY = !!g.dreamy, EDGE = D ? '#ffffff' : '#6f7a2a';
+    if (g.style === 'wavy') {   // ゆるふわのロング
+      [-1, 1].forEach(function (sd) { for (var wk = 0; wk <= 9; wk++) { var wt = wk / 9; ell(x, cx + sd * (11 + wt * 2.5 + Math.sin(wt * 7) * 1.3), 18 + wt * 27, 4.2 - wt * 1.2, 3.4, g.hair); } ell(x, cx + sd * 12.5, 46, 2.4, 2, g.hair2); });
+      rect(x, 8, 18, 20, 20, g.hair);
+    }
     // 後ろ髪・ツインテール
     if (g.style === 'twin') {
       ell(x, 3.5, 33, 3.6, 13, g.hair, 0.22);
@@ -246,15 +252,18 @@
     // スカート
     var sk = [10, 44, 26, 44, 31 + lg, 57, 5 - lg, 57];
     clipPoly(x, sk, function () { plaid(x, 4, 44, 30, 14); });
-    rect(x, 5 - lg, 56, 27 + lg * 2, 1, '#6f7a2a');
+    rect(x, 5 - lg, 56, 27 + lg * 2, 1, EDGE);
+    if (D) { poly(x, [14, 45, 22, 45, 24, 55, 12, 55], '#ffffff'); rect(x, 7, 50, 5, 1, '#5aa2d2'); rect(x, 24, 50, 5, 1, '#5aa2d2'); }   // 白いエプロンとフリル
     // 胴（ブレザー）
     clipPoly(x, [11, 33, 25, 33, 26, 45, 10, 45], function () { plaid(x, 9, 32, 18, 14); });
-    rect(x, 17, 37, 1, 1, '#f2c14e'); rect(x, 17, 41, 1, 1, '#f2c14e');
+    if (D) { rect(x, 16, 37, 4, 6, '#82c2e6'); rect(x, 16, 38, 4, 1, '#ffffff'); rect(x, 16, 41, 4, 1, '#ffffff'); }
+    else { rect(x, 17, 37, 1, 1, '#f2c14e'); rect(x, 17, 41, 1, 1, '#f2c14e'); }
     // 袖と腕
     function sleeve(sx, sy, rot) {
       x.save(); x.translate(sx, sy); x.rotate(rot);
       clipPoly(x, [-3.5, -2, 3.5, -2, 4, 9, -4, 9], function () { plaid(x, -5, -3, 10, 13); });
-      rect(x, -4, 8, 8, 1, '#6f7a2a');
+      if (D) { rect(x, -4, 3, 8, 6, SKIN); ell(x, 0, 0.5, 4.6, 3.6, '#ffffff'); }   // 白いパフスリーブ
+      rect(x, -4, 8, 8, 1, EDGE);
       ell(x, 0, 11, 2.2, 2.2, SKIN);
       x.restore();
     }
@@ -278,7 +287,9 @@
     poly(x, [13, 31, 18, 36, 18, 33], '#ffffff');
     poly(x, [23, 31, 18, 36, 18, 33], '#ffffff');
     // リボン・ネクタイ
-    if (g.tie === 'velvet') {
+    if (D) {
+      poly(x, [13.5, 32, 18, 34.5, 13.5, 37], '#5aa2d2'); poly(x, [22.5, 32, 18, 34.5, 22.5, 37], '#5aa2d2'); ell(x, 18, 34.5, 1.5, 1.5, '#ffffff');
+    } else if (g.tie === 'velvet') {
       poly(x, [13, 32, 18, 34.5, 13, 37], '#8a1426');
       poly(x, [23, 32, 18, 34.5, 23, 37], '#8a1426');
       rect(x, 16, 35, 2, 5, '#8a1426'); rect(x, 19, 35, 2, 4, '#8a1426');
@@ -309,6 +320,14 @@
         rect(x, 12, 8, 12, 1, g.hair2); rect(x, 15, 9, 6, 1, g.hair2);
       }
     }
+    if (g.style === 'wavy') {   // うすく下ろした前髪
+      x.fillStyle = g.hair; x.beginPath();
+      x.moveTo(6.5, 24); x.quadraticCurveTo(6, 8, 18, 8.5); x.quadraticCurveTo(30, 8, 29.5, 24);
+      x.lineTo(28, 24); x.lineTo(27, 14); x.lineTo(9, 14); x.lineTo(8, 24); x.closePath(); x.fill();
+      [10, 13, 16.5, 20, 23].forEach(function (fx, fi) { poly(x, [fx, 13, fx + 2.6, 13, fx + 1.6, 16.5 + fi % 2], g.hair); });
+      rect(x, 6, 16, 3, 15, g.hair); rect(x, 27, 16, 3, 15, g.hair);
+      rect(x, 12, 9, 5, 1, g.hair2); rect(x, 19, 9, 4, 1, g.hair2);
+    }
     if (g.style === 'braid') {
       // 金髪の編み込み（前髪は横流し）
       x.fillStyle = g.hair;
@@ -337,6 +356,8 @@
       rect(x, 2, 18, 2, 2, g.ribbon2 || g.ribbon); rect(x, 32, 18, 2, 2, g.ribbon2 || g.ribbon);
       rect(x, 2, 20, 1, 4, g.ribbon); rect(x, 33, 20, 1, 4, g.ribbon);
     }
+    if (g.acc === 'bluebow') { poly(x, [24, 5, 28, 8, 24, 11], '#a6d8f0'); poly(x, [33, 6, 28, 8, 32, 12], '#a6d8f0'); rect(x, 27, 7, 2, 2, '#5aa2d2'); }
+    if (g.acc === 'frill') { for (var fl = 0; fl < 6; fl++) ell(x, 9.5 + fl * 3.4, 8.5 - Math.sin((fl + 0.5) / 6 * PI) * 2.5, 2, 1.8, '#ffffff'); }
     if (g.acc === 'clip') {
       ell(x, 28, 13, 2.4, 2, '#ffffff'); rect(x, 27, 12, 2, 2, '#e0242c');
     }
@@ -355,12 +376,13 @@
 
   var GIRL_PAL_BASE = ['#a8343a', '#6e2626', '#b9784a', '#6f7a2a', '#ffffff', '#241a1c', SKIN, SKIN2, '#e0242c', '#a8141c', '#d62a33',
     '#3a2420', '#7a4a3a', '#ff9fb0', '#c8404c', '#f2c14e', '#f4e7c4', '#d9c690', '#c8242c', '#ff6a7a', '#3f7a34', '#8a1426'];
+  var DREAMY_PAL = ['#a6d8f0', '#ffffff', '#82c2e6', '#5aa2d2', '#241a1c', SKIN, SKIN2, '#3a2420', '#7a4a3a', '#ff9fb0', '#c8404c'];
 
   function girlSprites(g) {
-    var pal = GIRL_PAL_BASE.concat([g.hair, g.hair2 || g.hair, g.ribbon || g.hair, g.ribbon2 || g.hair, g.eye2 || '#7a4a3a']);
+    var pal = (g.dreamy ? DREAMY_PAL : GIRL_PAL_BASE).concat([g.hair, g.hair2 || g.hair, g.ribbon || g.hair, g.ribbon2 || g.hair, g.eye2 || '#7a4a3a']);
     var res = {};
     ['idle', 'wave', 'hug', 'cheer', 'peace'].forEach(function (p) {
-      res[p] = TD.pix(36, 71, function (x) { drawGirl(x, Object.assign({}, g, { pose: p })); }, { palette: pal, outline: '#2a1a1e' });
+      res[p] = TD.pix(36, 71, function (x) { drawGirl(x, Object.assign({}, g, { pose: p })); }, { palette: pal, outline: g.dreamy ? '#2a3050' : '#2a1a1e' });
     });
     res.blink = TD.pix(36, 71, function (x) { drawGirl(x, Object.assign({}, g, { pose: 'idle', blink: true })); }, { palette: pal, outline: '#2a1a1e' });
     return res;

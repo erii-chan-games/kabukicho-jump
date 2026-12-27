@@ -89,7 +89,7 @@
       bldCache.l.push(makeBuilding(i * 2 + 1, LENS[i % LENS.length], false));
       bldCache.r.push(makeBuilding(i * 2 + 2 + 100, LENS[(i * 5 + 2) % LENS.length], true));
     }
-    V.lilly = makeLilly();
+    V.lilly = makeLilly(); V.dreamy = makeDreamy(); V.shop = V.lilly;
     // 道のタイル
     roadTile = TD.mk(W, 64);
     var x = roadTile.getContext('2d');
@@ -137,6 +137,47 @@
     return TD.pix(w, h, function (xx) { xx.drawImage(c, 0, 0); }, { outline: '#2a0a14', threshold: 60 });
   }
 
+  // どりちゅみ：水色と白の建物。屋上は夜空（月と星）、雲の形の看板
+  function makeDreamy() {
+    var w = 124, h = 124, c = TD.mk(w, h), x = c.getContext('2d'), i;
+    var DB = '#a6d8f0', DB2 = '#7cc4ea', NAVY = '#1e2a5a', cx = w / 2, fy = 64;
+    function star(cx, cy, r, col) { T.poly(x, [cx, cy - r, cx + r * 0.35, cy - r * 0.35, cx + r, cy, cx + r * 0.35, cy + r * 0.35, cx, cy + r, cx - r * 0.35, cy + r * 0.35, cx - r, cy, cx - r * 0.35, cy - r * 0.35], col); }
+    // 屋上（紺の夜空）
+    R(x, 0, 30, w, 34, NAVY); R(x, 0, 30, w, 2, '#4a62a8'); R(x, 0, 30, 2, 34, '#4a62a8'); R(x, w - 2, 30, 2, 34, '#4a62a8');
+    for (i = 0; i < 16; i++) R(x, 4 + Math.floor(hash(i * 7 + 3) * 114), 34 + Math.floor(hash(i * 11 + 5) * 26), 1, 1, i % 3 ? '#ffffff' : '#ffe07a');
+    T.ell(x, 13, 46, 8, 8, '#ffe9a0'); T.ell(x, 17, 44, 7, 7, NAVY); star(111, 40, 4, '#ffe07a'); star(104, 55, 2.5, '#ffffff');
+    // 雲の看板
+    var CL = [[-30, 34, 11], [-16, 24, 14], [2, 20, 15], [19, 25, 13], [32, 35, 10], [-12, 40, 12], [10, 40, 13]];
+    CL.forEach(function (b) { T.ell(x, cx + b[0], b[1], b[2] + 1.5, b[2] * 0.82 + 1.5, DB2); });
+    CL.forEach(function (b) { T.ell(x, cx + b[0], b[1], b[2], b[2] * 0.82, '#ffffff'); });
+    x.imageSmoothingEnabled = false;
+    var t1 = TD.text('Dreamy', 13, '#3a7ab8', null, true), t2 = TD.text('chuume', 12, '#e07aa8', null, true);
+    x.drawImage(t1, Math.round(cx - t1.width / 2), 14); x.drawImage(t2, Math.round(cx - t2.width / 2), 29);
+    // 正面（白と水色のストライプの壁・アーチの窓）
+    R(x, 0, fy, w, h - fy, '#eef8fe');
+    for (i = 0; i < w; i += 8) R(x, i, fy, 4, h - fy, '#d8eefa');
+    R(x, 0, fy, w, 3, DB2); for (i = 2; i < w; i += 6) T.ell(x, i + 1, fy + 3, 3, 2.2, '#ffffff');
+    for (i = 0; i < 5; i++) {
+      var wx = 8 + i * 23;
+      T.ell(x, wx + 8, fy + 14, 9, 7.5, DB2); R(x, wx - 1, fy + 14, 18, 14, DB2);
+      T.ell(x, wx + 8, fy + 14.5, 7.5, 6, '#fff3c0'); R(x, wx + 0.5, fy + 14, 15, 13, '#fff3c0');
+      R(x, wx + 7.5, fy + 8, 1, 19, '#ffffff'); R(x, wx, fy + 19, 16, 1, '#ffffff');
+      T.poly(x, [wx + 0.5, fy + 10, wx + 5, fy + 9, wx + 0.5, fy + 24], DB); T.poly(x, [wx + 15.5, fy + 10, wx + 11, fy + 9, wx + 15.5, fy + 24], DB);   // カーテン
+    }
+    // 名前の帯
+    R(x, 8, fy + 33, w - 16, 13, NAVY); R(x, 8, fy + 33, w - 16, 1, DB); R(x, 8, fy + 45, w - 16, 1, DB);
+    var t = TD.text('Dreamy chuume', 9, '#ffffff', null, true), sc = Math.min(1, (w - 34) / t.width);
+    x.drawImage(t, Math.round(w / 2 - t.width * sc / 2), fy + 33, Math.round(t.width * sc), t.height);
+    star(14, fy + 39.5, 3, '#ffe07a'); star(w - 14, fy + 39.5, 3, '#ffe07a');
+    // 入り口（白い扉と金のふち）
+    R(x, w / 2 - 15, fy + 47, 30, h - fy - 47, '#d8b25a'); R(x, w / 2 - 13, fy + 48, 12, h - fy - 48, '#ffffff'); R(x, w / 2 + 1, fy + 48, 12, h - fy - 48, '#ffffff');
+    R(x, w / 2 - 11, fy + 50, 8, 8, DB); R(x, w / 2 + 3, fy + 50, 8, 8, DB);
+    // 鉢（水色と白とピンクの花）
+    [22, w - 30].forEach(function (gx) { R(x, gx - 2, h - 9, 14, 9, '#ffffff'); R(x, gx - 2, h - 9, 14, 2, DB2); T.ell(x, gx + 1, h - 11, 2.6, 2.4, DB2); T.ell(x, gx + 8, h - 11, 2.6, 2.4, '#ffb0cc'); T.ell(x, gx + 4.5, h - 14, 2.6, 2.4, '#ffffff'); });
+    return TD.pix(w, h, function (xx) { xx.drawImage(c, 0, 0); }, { outline: '#24305c', threshold: 60 });
+  }
+  V.setTheme = function (th) { V.dreamyOn = th === 'dreamy'; V.shop = V.dreamyOn ? V.dreamy : V.lilly; };
+
   // ---- ビルの並び（片側ずつ、距離に沿って）----
   function blockAt(side, idx) {
     var arr = bldCache[side];
@@ -156,6 +197,15 @@
     // 道
     var off = ((dist % 64) + 64) % 64;
     for (var y = off - 64; y < H; y += 64) x.drawImage(roadTile, 0, Math.round(y));
+    if (V.dreamyOn) {   // どりちゅみの曲：道がほんのり夜空の青に。小さな星がきらっと光る
+      R(x, V.ROAD_L, 0, V.ROAD_R - V.ROAD_L, H, 'rgba(70,120,230,0.20)');
+      for (var q = 0; q < 18; q++) {
+        var qy = ((hash(q * 13 + 2) * 340 + dist) % 340) - 10, qx = Math.round(V.ROAD_L + 5 + hash(q * 7 + 9) * 92), tw = Math.sin(t * 3 + q * 1.7);
+        qy = Math.round(qy);
+        if (tw > 0) R(x, qx, qy, 1, 1, q % 3 ? '#bfe4ff' : '#ffe9a0');
+        if (tw > 0.75) { R(x, qx - 1, qy, 3, 1, 'rgba(255,255,255,0.35)'); R(x, qx, qy - 1, 1, 3, 'rgba(255,255,255,0.35)'); }
+      }
+    }
     // 横断歩道（ときどき）
     var cw0 = Math.floor((dist - 400) / 1200), cw1 = Math.ceil((dist + H) / 1200);
     for (var ci = cw0; ci <= cw1; ci++) {
@@ -166,8 +216,8 @@
     // スタートの線
     var sy = Math.round(V.DOGY - (0 - dist)) - 20;
     if (sy > -20 && sy < H + 20) {
-      for (var k = 0; k < 13; k++) R(x, V.ROAD_L + k * 8, sy, 8, 4, k % 2 ? '#ffffff' : '#ff4fa0');
-      var st = TD.text('START', 12, '#ffffff', '#a0105a', true);
+      for (var k = 0; k < 13; k++) R(x, V.ROAD_L + k * 8, sy, 8, 4, k % 2 ? '#ffffff' : (V.dreamyOn ? '#5ab4e6' : '#ff4fa0'));
+      var st = TD.text('START', 12, '#ffffff', V.dreamyOn ? '#2a5a9a' : '#a0105a', true);
       x.drawImage(st, Math.round(90 - st.width / 2), sy + 8);
     }
     // 歩道の小物（街灯・ちょうちん）
@@ -200,10 +250,10 @@
     // ゴールのビル
     if (goal) {
       var gb = Math.round(V.DOGY - (goal.w - dist));
-      if (gb > -10 && gb - V.lilly.height < H) {
+      if (gb > -10 && gb - V.shop.height < H) {
         // ビルの奥は道が続かない
-        R(x, V.ROAD_L - 8, gb - V.lilly.height - 400, V.ROAD_R - V.ROAD_L + 16, V.lilly.height + 400 - 40, '#1a1426');
-        x.drawImage(V.lilly, Math.round(90 - V.lilly.width / 2), gb - V.lilly.height);
+        R(x, V.ROAD_L - 8, gb - V.shop.height - 400, V.ROAD_R - V.ROAD_L + 16, V.shop.height + 400 - 40, '#1a1426');
+        x.drawImage(V.shop, Math.round(90 - V.shop.width / 2), gb - V.shop.height);
       }
       goal.screenBottom = gb;
     }

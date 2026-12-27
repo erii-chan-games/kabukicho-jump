@@ -1,17 +1,32 @@
 // game.js : ゲーム本体（タイトル・プレイ・ゴール・結果）
 (function () {
   'use strict';
-  var TD = window.TD, T = TD.T, V = TD.V, A = TD.A, S = TD.S, SONG = window.SONG;
+  var TD = window.TD, T = TD.T, V = TD.V, A = TD.A, S = TD.S, SONGS = window.SONGS;
   var G = (TD.G = {});
-  var W = V.W, H = V.H, SPB = SONG.SPB;
+  var W = V.W, H = V.H;
+  var SONG = SONGS.by.run, SPB = SONG.SPB;   // いま選んでいる曲
   var cv = document.getElementById('game'), ctx = cv.getContext('2d');
   cv.width = W; cv.height = H;
   ctx.imageSmoothingEnabled = false;
 
+  // 難易度：かんたん・ちょいむず。中華版は同じ名前でも一段むずかしい（かんたん＝原曲のちょいむずくらい、ちょいむず＝おにむずくらい）
   var DIFF = {
     easy: { name: 'かんたん', speed: 165, cool: 0.075, good: 0.17 },
     normal: { name: 'ちょいむず', speed: 215, cool: 0.06, good: 0.15 }
   };
+  var DIFF_C = {
+    easy: { name: 'かんたん', speed: 215, cool: 0.06, good: 0.15 },
+    normal: { name: 'ちょいむず', speed: 255, cool: 0.05, good: 0.125 }
+  };
+  // 曲ごとの走る子とゴール（リリロゼ／どりちゅみ）
+  var TH = {
+    lilly: { l: 'シャル', r: 'チャチャ', dogs: function () { return [T.shar, T.cha]; }, hero: 'えりい', shop: 'リリロゼ', pets: 'wan', line: '#ff86b4', glow: '255,134,180' },
+    dreamy: { l: 'みるく', r: 'ましゅ', dogs: function () { return [T.milk, T.mash]; }, hero: 'はるな', shop: 'どりちゅみ', pets: 'pyon', line: '#6cc8f4', glow: '120,200,250' }
+  };
+  function theme() { return TH[SONG.theme] || TH.lilly; }
+  function girls() { return SONG.theme === 'dreamy' ? { hero: S.haruna, c: S.castD } : { hero: S.erii, c: S.cast }; }
+  G.names = function () { var t = theme(); return { l: t.l, r: t.r, shop: t.shop }; };
+  G.song = function () { return SONG; };
   var AIR = 0.42;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -52,9 +67,9 @@
 
   G.start = function (diffKey, opt) {
     opt = opt || {};
-    var D = DIFF[diffKey];
+    var D = (SONG.china ? DIFF_C : DIFF)[diffKey];
     var startBeat = opt.startBeat || 0;
-    var chart = opt.chart || (window.CHARTS && window.CHARTS[diffKey]) || [];
+    var chart = opt.chart || (window.CHARTS[SONG.id] && window.CHARTS[SONG.id][diffKey]) || [];
     st = G.state = {
       mode: 'play', diff: diffKey, D: D, test: !!opt.test, onDone: opt.onDone || null,
       swap: swapped && !opt.test,
@@ -68,7 +83,11 @@
     st.tStop = SONG.endBeat * SPB;
     st.goal = { w: st.tStop * D.speed + 0.4 * D.speed + V.DOGY - 204 };
     V.layout(st.goal.w + 200);
-    hide('title'); hide('result'); show('hud');
+    hide('title'); hide('select'); hide('result'); show('hud');
+    // はじめの3秒だけ曲名を出す
+    var tag = $('song-tag'); tag.classList.remove('go');
+    $('tag-title').textContent = SONG.title; $('tag-sub').textContent = (SONG.china ? '中華版　' : '') + 'BPM' + SONG.BPM + '　' + D.name;
+    void tag.offsetWidth; tag.classList.add('go');
     var off = startBeat > 0 ? startBeat * SPB - 2.2 : 0;
     A.unlock();
     A.play(off, 0.12);
@@ -147,9 +166,10 @@
     A.stop(); hide('pause'); hide('hud');
     st.paused = false;
     var cb = st.onDone; st.mode = 'title';
-    if (cb) cb(null); else G.title();
+    if (cb) cb(null); else G.select();
   }
   G.quit = quit;
+  G._step = function () { step(); }; G._tap = tap;   // テスト用
 
   // ---- 1コマ ----
   function step() {
@@ -200,21 +220,23 @@
     if (gb > 0 && gb < H + 80) {
       var tb = Math.floor(now * 2.5) % 2;
       var hugging = g > 1.0;
-      drawGirl(tb ? S.cast.c3.wave : S.cast.c3.idle, 112, gb - 6);
-      drawGirl(S.cast.c1[hugging ? 'cheer' : (tb ? 'wave' : 'idle')], 46, gb + 2);
-      drawGirl(S.cast.c2[hugging ? 'cheer' : (tb ? 'idle' : 'wave')], 134, gb + 2);
-      drawGirl(hugging ? S.erii.hug : (Math.floor(now * 3) % 2 ? S.erii.wave : S.erii.idle), 90, gb + 6);
+      var GL = girls(), hero = GL.hero;
+      drawGirl(tb ? GL.c.c3.wave : GL.c.c3.idle, 112, gb - 6);
+      drawGirl(GL.c.c1[hugging ? 'cheer' : (tb ? 'wave' : 'idle')], 46, gb + 2);
+      drawGirl(GL.c.c2[hugging ? 'cheer' : (tb ? 'idle' : 'wave')], 134, gb + 2);
+      drawGirl(hugging ? hero.hug : (Math.floor(now * 3) % 2 ? hero.wave : hero.idle), 90, gb + 6);
     }
 
     // たたく線
+    var th = theme(), pets = th.dogs();
     if (st.mode === 'play') {
-      for (var x = V.ROAD_L + 4; x < V.ROAD_R - 4; x += 6) T.rect(ctx, x, V.HITY, 3, 1, '#ff86b4');
+      for (var x = V.ROAD_L + 4; x < V.ROAD_R - 4; x += 6) T.rect(ctx, x, V.HITY, 3, 1, th.line);
       V.LANE_X.forEach(function (lx, li) {
         var dg = st.dogs[li];
         var fl = Math.max(0, 1 - (now - dg.flash) / 0.18);
-        if (fl > 0) { ctx.fillStyle = 'rgba(255,134,180,' + (0.22 * fl) + ')'; ctx.fillRect(lx - 26, 0, 52, H); }
+        if (fl > 0) { ctx.fillStyle = 'rgba(' + th.glow + ',' + (0.22 * fl) + ')'; ctx.fillRect(lx - 26, 0, 52, H); }
         var pulse = (beat % 1) < 0.15 ? 1 : 0;
-        ctx.strokeStyle = pulse ? '#ffe07a' : '#ff86b4'; ctx.lineWidth = 1;
+        ctx.strokeStyle = pulse ? '#ffe07a' : th.line; ctx.lineWidth = 1;
         ctx.strokeRect(lx - 22.5, V.HITY - 10.5, 45, 21);
       });
     }
@@ -244,7 +266,7 @@
     // 犬
     var gp = Math.max(0, Math.min(1, (g - 0.2) / 0.8));
     [0, 1].forEach(function (li) {
-      var set = (li ^ (st.swap ? 1 : 0)) ? T.cha : T.shar, dg = st.dogs[li];
+      var set = pets[li ^ (st.swap ? 1 : 0)], dg = st.dogs[li];
       var x0 = V.LANE_X[li], y0 = V.DOGY;
       if (st.mode === 'goal' && g > 0) { x0 = x0 + ((li ? 104 : 76) - x0) * gp; y0 = V.DOGY + (gb + 18 - V.DOGY) * gp; }
       var ua = now - dg.jt, air = (st.mode === 'play' && ua >= 0 && ua < AIR) ? Math.sin(Math.PI * ua / AIR) : 0;
@@ -303,7 +325,7 @@
   function drawHud(now) {
     // 進みぐあい
     var p = Math.max(0, Math.min(1, now / st.tStop));
-    T.rect(ctx, 44, 8, 92, 4, '#1a1030'); T.rect(ctx, 45, 9, Math.round(90 * p), 2, '#ff86b4');
+    T.rect(ctx, 44, 8, 92, 4, '#1a1030'); T.rect(ctx, 45, 9, Math.round(90 * p), 2, theme().line);
     T.ell(ctx, 45 + 90 * p, 10, 3, 3, '#ffffff');
     T.rect(ctx, 136, 4, 8, 10, '#c81e3c'); T.rect(ctx, 138, 6, 4, 3, '#ffe9b0'); T.rect(ctx, 139, 10, 2, 4, '#3a1a24');
     // コンボ
@@ -318,7 +340,7 @@
     // 最初だけ操作のヒント
     var firstT = st.notes.length ? st.notes.filter(function (n) { return n.st !== 3; })[0] : null;
     if (firstT && now < firstT.t - 0.4 && now > st.startBeat * SPB - 3) {
-      var hl = txt(st.swap ? '← チャチャ' : '← シャル', 9, '#ffffff', '#2a0b3d'), hr = txt(st.swap ? 'シャル →' : 'チャチャ →', 9, '#ffffff', '#2a0b3d');
+      var tn = theme(), hl = txt('← ' + (st.swap ? tn.r : tn.l), 9, '#ffffff', '#2a0b3d'), hr = txt((st.swap ? tn.l : tn.r) + ' →', 9, '#ffffff', '#2a0b3d');
       ctx.drawImage(hl, Math.round(V.LANE_X[0] - hl.width / 2), V.HITY + 14);
       ctx.drawImage(hr, Math.round(V.LANE_X[1] - hr.width / 2), V.HITY + 14);
     }
@@ -328,20 +350,20 @@
   var attractT0 = performance.now();
   function drawAttract(tWall) {
     if (!V.ready) return;
-    var t = (tWall - attractT0) / 1000;
+    var t = Math.max(0, (tWall - attractT0) / 1000);
     V.drawCity(ctx, t * 60 + 300, t, null);
     var beat = t * 2;
     [0, 1].forEach(function (li) {
-      var set = (li ^ (swapped ? 1 : 0)) ? T.cha : T.shar, fr = set.run[Math.floor(beat * 2) % 4];
+      var set = theme().dogs()[li ^ (swapped ? 1 : 0)], fr = set.run[Math.floor(beat * 2) % 4];
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(V.LANE_X[li], V.DOGY + set.h / 2 - 3, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
       ctx.drawImage(fr, Math.round(V.LANE_X[li] - fr.width / 2), Math.round(V.DOGY - fr.height / 2));
     });
   }
 
   function loop(tw) {
+    requestAnimationFrame(loop);
     step();
     render(tw);
-    requestAnimationFrame(loop);
   }
 
   // ---- 画面（DOM） ----
@@ -349,12 +371,9 @@
   function hide(id) { var e = $(id); if (e) e.classList.add('hide'); }
   G.show = show; G.hide = hide;
 
-  function bestKey(d) { return 'erh_best_' + d; }
+  // ベストは曲ごと（1曲目は今までの記録をそのまま使う）
+  function bestKey(d, song) { song = song || SONG; return 'erh_best_' + (song.id === 'run' ? '' : song.id + '_') + d; }
   function refreshTitle() {
-    ['easy', 'normal'].forEach(function (d) {
-      var b = lsGet(bestKey(d), '');
-      $('best-' + d).textContent = b ? 'ベスト ' + b : '';
-    });
     $('offset-val').textContent = (userOffsetMs > 0 ? '+' : '') + userOffsetMs + 'ms';
     $('swap').textContent = swapped ? 'チャチャ：左　シャル：右　⇄' : 'シャル：左　チャチャ：右　⇄';
     $('how-l').textContent = swapped ? 'チャチャ' : 'シャル';
@@ -362,10 +381,92 @@
   }
   G.title = function () {
     st = G.state = { mode: 'title' };
-    hide('result'); hide('hud'); hide('pause');
+    stopListen(); hide('select'); hide('result'); hide('hud'); hide('pause');
     show('title');
     refreshTitle();
   };
+
+  // ---- 曲をえらぶ画面 ----
+  function mmss(sec) { return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
+  // むずかしさの目安（1秒あたりの数と、いちばん忙しい2秒から）
+  G.level = function (song, d) {
+    var c = window.CHARTS[song.id] && window.CHARTS[song.id][d]; if (!c || c.length < 2) return 0;
+    var pk = 0, j = 0, w = 2 / song.SPB;
+    for (var i = 0; i < c.length; i++) { while (c[i][0] - c[j][0] > w) j++; pk = Math.max(pk, (i - j + 1) / 2); }
+    return Math.max(1, Math.round(0.8 * c.length / ((c[c.length - 1][0] - c[0][0]) * song.SPB) + 0.4 * pk));
+  };
+  var rowsEl = {};
+  function buildList() {
+    var box = $('list'), g = '';
+    SONGS.list.forEach(function (s) {
+      if (s.group !== g) { g = s.group; var h = document.createElement('div'); h.className = 'grp'; h.textContent = g; box.appendChild(h); }
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'row1' + (s.theme === 'dreamy' ? ' dr' : '');
+      var t = document.createElement('span'); t.className = 't'; t.textContent = s.title;
+      var m = document.createElement('span'); m.className = 'm'; m.textContent = 'BPM' + s.BPM;
+      if (s.chinaSong) { var c = document.createElement('i'); c.textContent = '中華'; m.appendChild(c); }
+      var k = document.createElement('span'); k.className = 'k';
+      b.appendChild(t); b.appendChild(k); b.appendChild(m);
+      b.addEventListener('click', function () { A.unlock(); A.sfx('select'); if (s !== (SONG.origin || SONG)) G.setSong(s.id); });
+      box.appendChild(b); rowsEl[s.id] = { b: b, k: k };
+    });
+  }
+  function best(d, song) { return parseFloat(lsGet(bestKey(d, song), '0')) || 0; }
+  function refreshSelect() {
+    var base = SONG.origin || SONG;
+    SONGS.list.forEach(function (s) {
+      var r = rowsEl[s.id], m = 0, all = [['easy', s], ['normal', s]];
+      if (s.chinaSong) all.push(['easy', s.chinaSong], ['normal', s.chinaSong]);
+      all.forEach(function (p) { if (best(p[0], p[1])) m++; });
+      r.b.classList.toggle('on', s === base);
+      r.k.textContent = m ? '★'.repeat(m) : '';   // 走りきった譜面の数
+    });
+    $('now-title').textContent = SONG.title;
+    $('now-sub').textContent = 'BPM' + SONG.BPM + '・' + mmss(SONG.sec) + (SONG.from ? '・「' + SONG.from + '」の曲' : '') + (SONG.theme === 'dreamy' ? '・みるくとましゅが走る' : '');
+    $('ver').classList.toggle('hide', !base.chinaSong);
+    $('ver-o').classList.toggle('on', !SONG.china); $('ver-c').classList.toggle('on', !!SONG.china);
+    $('ver-note').textContent = SONG.china ? '中華版は、かんたんでも原曲のちょいむずくらいです' : '';
+    ['easy', 'normal'].forEach(function (d) {
+      var b = best(d);
+      $('lv-' + d).textContent = 'Lv.' + G.level(SONG, d);
+      $('best-' + d).textContent = b ? 'ベスト ' + b.toFixed(1) + '%' : '';
+    });
+    var ok = A.ready(SONG.id);
+    $('btn-easy').disabled = $('btn-normal').disabled = $('btn-edit').disabled = $('listen').disabled = !ok;
+    $('loading').classList.toggle('off', ok);
+    $('listen').textContent = listening ? '■ 止める' : '♪ 試聴';
+  }
+  // 曲をえらぶ → その場で音を作る（作りおわるまでボタンは押せない）
+  G.setSong = function (id) {
+    stopListen(); A.stop();
+    SONG = SONGS.by[id] || SONGS.by.run; SPB = SONG.SPB;
+    lsSet('erh_song', SONG.id);
+    V.setTheme(SONG.theme); A.pets = theme().pets;
+    if (TD.E && TD.E.setSong) TD.E.setSong(SONG);
+    var bar = $('load-bar'), want = SONG; bar.style.width = '0%'; $('load-text').textContent = '曲を準備中…';
+    var p = A.prepare(SONG, function (q) { bar.style.width = Math.round(q * 100) + '%'; });
+    refreshSelect();
+    return p.then(function (ok) { if (ok && SONG === want) { bar.style.width = '100%'; refreshSelect(); } return ok; })
+      .catch(function (e) { if (SONG === want) $('load-text').textContent = '音の準備に失敗しました'; console.error(e); });
+  };
+  G.select = function () {
+    st = G.state = { mode: 'title' };
+    hide('title'); hide('result'); hide('hud'); hide('pause');
+    show('select'); refreshSelect();
+    var r = rowsEl[(SONG.origin || SONG).id].b, L = $('list');
+    if (r.offsetTop < L.scrollTop || r.offsetTop + r.offsetHeight > L.scrollTop + L.clientHeight) L.scrollTop = r.offsetTop - L.clientHeight / 2 + r.offsetHeight / 2;
+  };
+  // 試聴：サビ（なければBのところ）から12秒
+  var listening = 0;
+  function stopListen() { if (!listening) return; clearTimeout(listening); listening = 0; A.fade(0.2); }
+  function listen() {
+    A.unlock();
+    if (listening) { stopListen(); refreshSelect(); return; }
+    if (!A.ready(SONG.id)) return;
+    var m = SONG.measures.filter(function (q) { return /サビ|ドロップ|メタル|^C/.test(q.label); })[0] || SONG.measures.filter(function (q) { return /^B|^A/.test(q.label); }).pop() || SONG.measures[0];
+    A.play(m.beat * SPB, 0.05);
+    listening = setTimeout(function () { A.fade(1); listening = 0; refreshSelect(); }, 12000);
+    refreshSelect();
+  }
 
   function score() { return st.total ? Math.round((st.cool + st.good * 0.5) / st.total * 1000) / 10 : 0; }
   function showResult() {
@@ -387,12 +488,12 @@
       }
     } else adv.textContent = '';
     $('r-combo').textContent = st.maxCombo; $('r-score').textContent = sc.toFixed(1) + '%';
-    $('r-diff').textContent = st.D.name + (st.test ? '（テストプレイ）' : '');
-    var cm;
-    if (st.total && st.cool === st.total) cm = 'ぜんぶCOOL！ えりいちゃんも大よろこび！';
+    $('r-diff').textContent = SONG.title + (SONG.china ? '（中華版）' : '') + '　' + st.D.name + (st.test ? '（テストプレイ）' : '');
+    var cm, tn = theme(), HN = tn.hero + 'ちゃん';
+    if (st.total && st.cool === st.total) cm = 'ぜんぶCOOL！ ' + HN + 'も大よろこび！';
     else if (st.total && st.itai === 0) cm = 'ノーミス！ 一回もぶつからなかった！';
-    else if (sc >= 85) cm = 'いい走り！ シャルもチャチャもごきげん';
-    else if (sc >= 60) cm = 'ゴール！ えりいちゃんが待ってたよ';
+    else if (sc >= 85) cm = 'いい走り！ ' + tn.l + 'も' + tn.r + 'もごきげん';
+    else if (sc >= 60) cm = 'ゴール！ ' + HN + 'が待ってたよ';
     else cm = 'ちょっとぶつかりすぎたかも… もう一回！';
     $('r-comment').textContent = cm;
     var bestEl = $('r-best');
@@ -402,13 +503,14 @@
       if (sc > prev) { lsSet(bestKey(st.diff), sc.toFixed(1) + '%'); if (prev > 0) bestEl.textContent = 'ベスト更新！'; }
     }
     $('again').textContent = st.test ? 'もう一回テスト' : 'もういちど';
-    $('to-title').textContent = st.test ? 'エディットにもどる' : 'タイトルへ';
+    $('to-title').textContent = st.test ? 'エディットにもどる' : '曲をえらぶ';
     show('result');
   }
 
   // ---- ボタン ----
   function startDiff(d) {
-    if (!A.ready()) return;
+    if (!A.ready(SONG.id)) return;
+    stopListen();
     A.sfx('select');
     G.start(d);
   }
@@ -424,7 +526,7 @@
   $('to-title').addEventListener('click', function () {
     var cb = st.onDone; hide('result');
     A.fade(0.3);
-    if (cb) { st.mode = 'title'; cb(score()); } else G.title();
+    if (cb) { st.mode = 'title'; cb(score()); } else G.select();
   });
   $('quit').addEventListener('click', function (e) { e.stopPropagation(); quit(); });
   $('mute').addEventListener('click', function (e) {
@@ -441,9 +543,14 @@
   });
   $('swap').addEventListener('click', function () { swapped = !swapped; lsSet('erh_swap', swapped ? '1' : '0'); A.unlock(); A.sfx('bark'); refreshTitle(); });
   $('off-plus').addEventListener('click', function () { userOffsetMs = Math.min(200, userOffsetMs + 10); lsSet('erh_offset', userOffsetMs); refreshTitle(); });
+  $('go-select').addEventListener('click', function () { A.unlock(); A.sfx('select'); G.select(); });
+  $('sel-back').addEventListener('click', function () { A.unlock(); G.title(); });
+  $('listen').addEventListener('click', listen);
+  $('ver-o').addEventListener('click', function () { if (SONG.china) { A.unlock(); A.sfx('select'); G.setSong(SONG.base); } });
+  $('ver-c').addEventListener('click', function () { if (SONG.chinaSong) { A.unlock(); A.sfx('select'); G.setSong(SONG.chinaSong.id); } });
   if (EDIT) {
     show('btn-edit');
-    $('btn-edit').addEventListener('click', function () { A.unlock(); TD.E.open(); });
+    $('btn-edit').addEventListener('click', function () { A.unlock(); stopListen(); TD.E.open(); });
   }
 
   // エディットからのテストプレイ
@@ -462,19 +569,22 @@
       c2: S.girlSprites({ style: 'long', hair: '#211b20', acc: 'rose', tie: 'tie' }),
       c3: S.girlSprites({ style: 'short', hair: '#f3dfa6', hair2: '#4a3a30', tie: 'velvet', eye2: '#8a5a3a' })
     };
+    // どりちゅみのゴールの女の子たち（まんなかがはるなちゃん）
+    S.haruna = S.girlSprites({ dreamy: 1, style: 'wavy', hair: '#4a2e24', hair2: '#7e5442', acc: 'bluebow' });
+    S.castD = {
+      c1: S.girlSprites({ dreamy: 1, style: 'bob', hair: '#e6c8a8', acc: 'frill' }),
+      c2: S.girlSprites({ dreamy: 1, style: 'twin', hair: '#2a2228', ribbon: '#a6d8f0', ribbon2: '#5aa2d2' }),
+      c3: S.girlSprites({ dreamy: 1, style: 'long', hair: '#6a4430', acc: 'bluebow' })
+    };
     S.buildLate();
     T.build();
     V.buildCity();
     V.layout(20000);
     V.ready = true;
+    buildList();
+    G.setSong(lsGet('erh_song', 'run'));   // 前に選んだ曲から
     G.title();
     requestAnimationFrame(loop);
-    var bar = $('load-bar'), lt = $('load-text');
-    A.prepare(function (p) { bar.style.width = Math.round(p * 100) + '%'; }).then(function () {
-      $('loading').classList.add('hide');
-      $('btn-easy').disabled = false; $('btn-normal').disabled = false;
-      if (EDIT) $('btn-edit').disabled = false;
-    }).catch(function (e) { lt.textContent = '音の準備に失敗しました'; console.error(e); });
   }
   if (document.fonts && document.fonts.load) {
     Promise.race([document.fonts.load('16px "DotGothic16"'), new Promise(function (r) { setTimeout(r, 1500); })]).then(boot, boot);

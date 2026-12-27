@@ -15,7 +15,7 @@
     if (!C) return null;
     ac = new C();
     master = ac.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ac.destination);
-    musicGain = ac.createGain(); musicGain.gain.value = 0.85; musicGain.connect(master);
+    musicGain = ac.createGain(); musicGain.gain.value = VOL; musicGain.connect(master);
     sfxGain = ac.createGain(); sfxGain.gain.value = 0.55; sfxGain.connect(master);
     return ac;
   };
@@ -31,20 +31,25 @@
     if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ac.currentTime, 0.02);
   };
 
-  // 曲を作る（非同期）
-  A.prepare = function (progress) {
-    var c = A.ctx();
-    return window.SONG.render({ async: true, progress: progress, sampleRate: 32000 }).then(function (r) {
-      var b = c ? c.createBuffer(2, r.length, r.sampleRate) : null;
-      if (b) {
-        if (b.copyToChannel) { b.copyToChannel(r.left, 0); b.copyToChannel(r.right, 1); }
-        else { b.getChannelData(0).set(r.left); b.getChannelData(1).set(r.right); }
-      }
+  // 曲を作る（非同期）。作った音は3曲ぶんまで覚えておく。途中で別の曲を選んだら、前の曲づくりはやめる
+  var cache = [], job = 0, curId = null;
+  var VOL = 1;
+  A.prepare = function (song, progress) {
+    var c = A.ctx(), my = ++job, k;
+    curId = song.id; buffer = null; VOL = song.id === 'run' ? 0.72 : 1;   // 1曲目だけ元の音が大きめなので、ほかの曲とそろえる
+    if (musicGain) musicGain.gain.value = VOL;
+    for (k = 0; k < cache.length; k++) if (cache[k].id === song.id) { buffer = cache[k].b; cache.push(cache.splice(k, 1)[0]); return Promise.resolve(true); }
+    return song.render({ async: true, sampleRate: 32000, progress: function (p) { if (my === job && progress) progress(p); }, cancelled: function () { return my !== job; } }).then(function (r) {
+      if (!c) return false;
+      var b = c.createBuffer(r.right ? 2 : 1, r.length, r.sampleRate);
+      b.getChannelData(0).set(r.left); if (r.right) b.getChannelData(1).set(r.right);
+      cache.push({ id: song.id, b: b }); if (cache.length > 3) cache.shift();
+      if (my !== job) return false;
       buffer = b;
-      return b;
-    });
+      return true;
+    }, function (e) { if (my !== job) return false; throw e; });
   };
-  A.ready = function () { return !!buffer; };
+  A.ready = function (id) { return !!buffer && (!id || id === curId); };
 
   // 音が耳に届くまでの遅れ（秒）
   A.latency = function () {
@@ -65,6 +70,8 @@
     playing = true;
   };
   A.stop = function () {
+    fadeN++;   // 小さくしている途中なら、それは終わり
+    if (musicGain) { musicGain.gain.cancelScheduledValues(ac.currentTime); musicGain.gain.value = VOL; }
     if (src) { try { src.stop(); } catch (e) {} src.disconnect(); src = null; }
     playing = false;
   };
@@ -74,13 +81,14 @@
     if (!ac || !playing) return startOffset;
     return ac.currentTime - startAt + startOffset - A.latency() - (userOffset || 0);
   };
+  var fadeN = 0;
   A.fade = function (sec) {
-    if (!musicGain) return;
-    var t = ac.currentTime;
+    if (!musicGain || !playing) return;
+    var t = ac.currentTime, my = ++fadeN;
     musicGain.gain.cancelScheduledValues(t);
     musicGain.gain.setValueAtTime(musicGain.gain.value, t);
     musicGain.gain.linearRampToValueAtTime(0.0001, t + sec);
-    setTimeout(function () { A.stop(); musicGain.gain.cancelScheduledValues(ac.currentTime); musicGain.gain.value = 0.85; }, sec * 1000 + 50);
+    setTimeout(function () { if (my === fadeN) A.stop(); }, sec * 1000 + 50);
   };
   A.suspend = function (s) { if (!ac) return; if (s) ac.suspend(); else ac.resume(); };
 
@@ -105,6 +113,7 @@
     var g = ac.createGain(); g.gain.value = vol;
     s.connect(fl); fl.connect(g); g.connect(sfxGain); s.start(t0);
   }
+  A.pets = 'wan';   // どりちゅみの曲では 'pyon'
   A.sfx = function (name, lane) {
     if (!ac || muted) return;
     var t = ac.currentTime, up = lane ? 1.26 : 1;
@@ -118,7 +127,7 @@
         break;
       case 'tick': tone('square', lane ? 1320 : 990, 0, t, 0.035, 0.08); break;
       case 'select': tone('square', freq(79), 0, t, 0.06, 0.07); tone('square', freq(86), 0, t + 0.06, 0.1, 0.07); break;
-      case 'bark':
+      case 'bark': if (A.pets === 'pyon') { tone('sine', 520, 1180, t, 0.12, 0.16); tone('sine', 700, 1500, t + 0.13, 0.1, 0.13); break; }
         tone('sawtooth', 700, 380, t, 0.09, 0.1); noise(t, 0.06, 0.15, 1500);
         tone('sawtooth', 760, 400, t + 0.14, 0.09, 0.1); noise(t + 0.14, 0.06, 0.15, 1500);
         break;

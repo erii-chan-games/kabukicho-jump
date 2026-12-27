@@ -6,17 +6,17 @@
 <meta name="theme-color" content="#0a0920">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>シャルとチャチャの 歌舞伎町ハードル</title>
-<meta name="claude:search" content="スマホで遊べる2レーンの音ゲー。上から見た夜の歌舞伎町を、白いマルチーズと赤茶のタイニープードルが走ります。上から落ちてくる障害物に合わせて、画面の左半分か右半分をタップしてジャンプ。判定はCOOL・GOOD・ITAI!の3つ。曲はBPM170のオリジナル。">
+<meta name="claude:search" content="スマホで遊べる2レーンの音ゲー。上から見た夜の歌舞伎町を、白いマルチーズと赤茶のタイニープードルが走ります。上から落ちてくる障害物に合わせて、画面の左半分か右半分をタップしてジャンプ。判定はCOOL・GOOD・ITAI!の3つ。曲はオリジナル18曲と中華版11曲。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1227">
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <button id="mute" type="button" aria-label="音を消す">🔊</button>
-<div id="hud" class="hide"><button id="quit" type="button" aria-label="やめる">×</button></div>
+<div id="hud" class="hide"><button id="quit" type="button" aria-label="やめる">×</button><div id="song-tag"><b id="tag-title"></b><span id="tag-sub"></span></div></div>
 
 <div id="title" class="panel">
   <div class="box">
@@ -25,23 +25,37 @@
     <p class="lead">リズムに合わせてジャンプ！<br>えりいちゃんのいるリリロゼまで走れ</p>
     <ul class="how">
       <li>画面の<b>左半分</b>をタップで<span id="how-l">シャル</span>、<b>右半分</b>で<span id="how-r">チャチャ</span>がジャンプ（パソコンは F と J）</li>
-      <li>障害物がピンクの線に来たらタップ</li>
+      <li>障害物が点線に来たらタップ</li>
       <li>ぴったり <span class="c-cool">COOL!</span>　ずれても飛べたら <span class="c-good">GOOD</span>（早いと early、遅いと late）　ぶつかると <span class="c-itai">ITAI!</span></li>
       <li>利き手で逆がよければ、下のボタンでシャルとチャチャを入れかえられます</li>
     </ul>
-    <div class="diffs">
-      <button id="btn-easy" class="diff" type="button" disabled>かんたん<span id="best-easy" class="best"></span></button>
-      <button id="btn-normal" class="diff" type="button" disabled>ちょいむず<span id="best-normal" class="best"></span></button>
-    </div>
+    <button id="go-select" class="play" type="button">曲をえらぶ</button>
     <button id="swap" class="swap" type="button">シャル：左　チャチャ：右　⇄</button>
-    <div id="loading"><div class="bar"><div id="load-bar"></div></div><p id="load-text" class="small">曲を準備中…</p></div>
     <div class="offset">
       <span>判定のずれ調整</span>
       <button id="off-minus" type="button">−</button><span id="offset-val">0ms</span><button id="off-plus" type="button">＋</button>
     </div>
     <p class="hint">たたくのが遅れがちなら＋、早すぎるなら−</p>
-    <button id="btn-edit" class="hide edit" type="button" disabled>譜面をつくる</button>
-    <p class="credit">曲「リリロゼ・ラン」BPM170（オリジナル）</p>
+    <p class="credit">曲はぜんぶオリジナル（18曲＋中華版11曲）</p>
+  </div>
+</div>
+
+<div id="select" class="panel hide">
+  <div class="box">
+    <div class="sel-head"><button id="sel-back" type="button" aria-label="タイトルにもどる">←</button><h2>曲をえらぶ</h2></div>
+    <div id="list"></div>
+    <div class="now">
+      <p id="now-title"></p>
+      <p id="now-sub"></p>
+      <div class="ver"><span id="ver"><button id="ver-o" type="button">原曲</button><button id="ver-c" type="button">中華版</button></span><button id="listen" type="button" disabled>♪ 試聴</button></div>
+      <p id="ver-note" class="hint"></p>
+      <div class="diffs">
+        <button id="btn-easy" class="diff" type="button" disabled>かんたん<span id="lv-easy" class="lv"></span><span id="best-easy" class="best"></span></button>
+        <button id="btn-normal" class="diff" type="button" disabled>ちょいむず<span id="lv-normal" class="lv"></span><span id="best-normal" class="best"></span></button>
+      </div>
+      <div id="loading"><div class="bar"><div id="load-bar"></div></div><p id="load-text" class="small">曲を準備中…</p></div>
+      <button id="btn-edit" class="hide edit" type="button" disabled>この曲の譜面をつくる</button>
+    </div>
   </div>
 </div>
 
@@ -63,20 +77,50 @@
     <p id="r-advice" class="advice"></p>
     <button id="r-apply" class="hide apply" type="button">おすすめにする</button>
     <p id="r-best" class="small"></p>
-    <div class="row"><button id="again" type="button">もういちど</button><button id="to-title" type="button" class="sub">タイトルへ</button></div>
+    <div class="row"><button id="again" type="button">もういちど</button><button id="to-title" type="button" class="sub">曲をえらぶ</button></div>
   </div>
 </div>
 
 <div id="editor" class="hide"></div>
 
-<script src="js/pix.js"></script>
-<script src="js/side.js"></script>
-<script src="js/td.js"></script>
-<script src="js/view.js"></script>
-<script src="js/song.js"></script>
-<script src="js/charts.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/game.js"></script>
-<script src="js/editor.js"></script>
+<script src="js/pix.js?v=1227"></script>
+<script src="js/side.js?v=1227"></script>
+<script src="js/td.js?v=1227"></script>
+<script src="js/view.js?v=1227"></script>
+<script src="js/song.js?v=1227"></script>
+<script src="js/bgm.js?v=1227"></script>
+<script src="js/songs.js?v=1227"></script>
+<script src="js/charts/run.js?v=1227"></script>
+<script src="js/charts/anthem.js?v=1227"></script>
+<script src="js/charts/anthem_c.js?v=1227"></script>
+<script src="js/charts/boyon.js?v=1227"></script>
+<script src="js/charts/dash.js?v=1227"></script>
+<script src="js/charts/fuwafuwa.js?v=1227"></script>
+<script src="js/charts/fuwafuwa_c.js?v=1227"></script>
+<script src="js/charts/gunki.js?v=1227"></script>
+<script src="js/charts/gunki_c.js?v=1227"></script>
+<script src="js/charts/kirakira.js?v=1227"></script>
+<script src="js/charts/kirakira_c.js?v=1227"></script>
+<script src="js/charts/monban.js?v=1227"></script>
+<script src="js/charts/monban_c.js?v=1227"></script>
+<script src="js/charts/order.js?v=1227"></script>
+<script src="js/charts/order_c.js?v=1227"></script>
+<script src="js/charts/osusume.js?v=1227"></script>
+<script src="js/charts/pokapoka.js?v=1227"></script>
+<script src="js/charts/rose.js?v=1227"></script>
+<script src="js/charts/rose_c.js?v=1227"></script>
+<script src="js/charts/shoka.js?v=1227"></script>
+<script src="js/charts/sleep.js?v=1227"></script>
+<script src="js/charts/sleep_c.js?v=1227"></script>
+<script src="js/charts/toccata.js?v=1227"></script>
+<script src="js/charts/toccata_c.js?v=1227"></script>
+<script src="js/charts/wanwan.js?v=1227"></script>
+<script src="js/charts/yumemijo.js?v=1227"></script>
+<script src="js/charts/yumemijo_c.js?v=1227"></script>
+<script src="js/charts/yumemiru.js?v=1227"></script>
+<script src="js/charts/yumemiru_c.js?v=1227"></script>
+<script src="js/audio.js?v=1227"></script>
+<script src="js/game.js?v=1227"></script>
+<script src="js/editor.js?v=1227"></script>
 </body>
 </html>

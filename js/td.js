@@ -66,6 +66,35 @@
     ell(x, cx - 5, 7 + ear, 2.4, 3.6, '#8a4019'); ell(x, cx + 5, 7 - ear, 2.4, 3.6, '#8a4019');
     if (p.hurt) { rect(x, cx - 3, 5, 2, 1, '#1b1418'); rect(x, cx + 1, 5, 2, 1, '#1b1418'); }
   }
+  // うさぎ（どりちゅみの2ひき）。毛・明るい所・影・リボン・リボンの位置
+  var USA = {
+    milk: { fur: '#d9b89a', lt: '#ecd6c2', dk: '#b8916e', rb: '#8fd3f4', rbd: '#4aa8d8', neck: 1 },   // みるく（ミルクティー色）
+    mash: { fur: '#ffffff', lt: '#f4f0f8', dk: '#d8d2e0', rb: '#8fd3f4', rbd: '#4aa8d8', neck: 0 }    // ましゅ（白）
+  };
+  function drawUsaTop(C) {
+    return function (x, p) {
+      var cx = 11, leg = p.leg || 0, ear = p.ear || 0, o = 6;   // o: 耳のぶん下へ
+      // 足：前足は小さく、うしろ足は大きく外へ
+      var fy = 9 + o + (p.tuck ? 2 : 0), by = 22 + o - (p.tuck ? 3 : 0);
+      ell(x, cx - 5, fy - leg * 2, 1.8, 2.4, C.dk); ell(x, cx + 5, fy - leg * 2, 1.8, 2.4, C.dk);
+      ell(x, cx - 7, by + leg * 2.4, 2.4, 4, C.dk, 0.25); ell(x, cx + 7, by + leg * 2.4, 2.4, 4, C.dk, -0.25);
+      // 胴（おしりがまるい）
+      ell(x, cx, 16 + o, 6, 8.5, C.fur); ell(x, cx, 20 + o, 7.4, 6, C.fur); ell(x, cx, 18 + o, 4, 6, C.lt);
+      // 頭
+      ell(x, cx, 7 + o, 5.6, 5, C.fur);
+      // 長い耳（上に2本。走るとゆれる）
+      var e1 = -0.16 - ear * 0.12, e2 = 0.16 + ear * 0.12;
+      ell(x, cx - 3, 5.6 - ear * 0.6, 2.3, 6.2, C.fur, e1); ell(x, cx + 3, 5.6 - ear * 0.6, 2.3, 6.2, C.fur, e2);
+      ell(x, cx - 3, 6 - ear * 0.6, 1, 4.4, C.dk, e1); ell(x, cx + 3, 6 - ear * 0.6, 1, 4.4, C.dk, e2);
+      // リボン
+      var ry = C.neck ? 12 + o : 5 + o;
+      poly(x, [cx - 5, ry - 2.5, cx, ry, cx - 5, ry + 2.5], C.rb); poly(x, [cx + 5, ry - 2.5, cx, ry, cx + 5, ry + 2.5], C.rb); rect(x, cx - 1, ry - 1, 2, 2, C.rbd);
+      // まるいしっぽ
+      ell(x, cx, 26 + o, 3.4, 3.1, C.lt); ell(x, cx - 0.6, 25.4 + o, 1.6, 1.4, '#ffffff');
+      if (p.hurt) { rect(x, cx - 3, 8 + o, 2, 1, '#1b1418'); rect(x, cx + 1, 8 + o, 2, 1, '#1b1418'); }
+    };
+  }
+  function usaPal(C) { return [C.fur, C.lt, C.dk, C.rb, C.rbd, '#ffffff', '#1b1418']; }
   var SHAR_PAL = ['#ffffff', '#ece6ee', '#e6dfe8', '#f4eff4', '#f4ebdc', '#ff86b4', '#e0507e', '#1b1418'];
   var CHA_PAL = ['#b8622f', '#d4854f', '#8a4019', '#2bb3a8', '#1f7f78', '#1b1418'];
   function frames(fn, w, h, pal, ol) {
@@ -140,6 +169,8 @@
   T.build = function () {
     T.shar = frames(drawSharTop, 22, 32, SHAR_PAL, '#6d5a66');
     T.cha = frames(drawChaTop, 20, 30, CHA_PAL, '#3d1a08');
+    T.milk = frames(drawUsaTop(USA.milk), 22, 36, usaPal(USA.milk), '#5a4a56');
+    T.mash = frames(drawUsaTop(USA.mash), 22, 36, usaPal(USA.mash), '#5a4a56');
     T.ob = OB.map(function (o) { return TD.pix(o.w, o.h, o.draw, { outline: '#1a1424', threshold: 90 }); });
     T.obSmall = OB.map(function (o) { return TD.pix(o.w, o.h, o.draw, { outline: null, threshold: 90 }); });
     // 星（いたい！）

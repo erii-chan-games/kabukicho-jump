@@ -1,11 +1,13 @@
 // editor.js : 譜面エディット（URLに ?edit をつけたときだけタイトルにボタンが出ます）
 (function () {
   'use strict';
-  var TD = window.TD, T = TD.T, A = TD.A, G = TD.G, SONG = window.SONG;
+  var TD = window.TD, T = TD.T, A = TD.A, G = TD.G, SONG = G.song();
   var E = (TD.E = {});
   var SPB = SONG.SPB, M = SONG.measures;
   var root = document.getElementById('editor');
-  var KEY = 'erh_draft_v1';
+  // 下書きは曲ごと（1曲目は今までの下書きをそのまま使う）
+  function draftKey() { return 'erh_draft_v1' + (SONG.id === 'run' ? '' : '_' + SONG.id); }
+  E.setSong = function (s) { SONG = s; SPB = s.SPB; M = s.measures; ed.undo = []; ed.view = 0; };
   var DNAME = { easy: 'かんたん', normal: 'ちょいむず' };
 
   var ed = {
@@ -14,12 +16,12 @@
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  function official() { return clone(window.CHARTS || { easy: [], normal: [] }); }
+  function official() { return clone((window.CHARTS && window.CHARTS[SONG.id]) || { easy: [], normal: [] }); }
   function load() {
-    try { var s = window.localStorage.getItem(KEY); if (s) { var o = JSON.parse(s); if (o && o.easy && o.normal) return o; } } catch (e) {}
+    try { var s = window.localStorage.getItem(draftKey()); if (s) { var o = JSON.parse(s); if (o && o.easy && o.normal) return o; } } catch (e) {}
     return official();
   }
-  function save() { try { window.localStorage.setItem(KEY, JSON.stringify(ed.charts)); } catch (e) {} updInfo(); }
+  function save() { try { window.localStorage.setItem(draftKey(), JSON.stringify(ed.charts)); } catch (e) {} updInfo(); }
   function pushUndo() { ed.undo.push(JSON.stringify(ed.charts)); if (ed.undo.length > 200) ed.undo.shift(); }
   function sortChart(c) { c.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }); }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -35,7 +37,7 @@
       '<button data-a="rec">● たたいて入力</button>' +
       '<button data-a="test" class="go">テストプレイ</button>' +
       '<button data-a="undo">↶ もどす</button>' +
-      '<select data-a="snap"><option value="1">1拍ごと</option><option value="0.5" selected>半拍ごと</option><option value="0.25">1/4拍ごと</option></select>' +
+      '<select data-a="snap"><option value="1">1拍ごと</option><option value="0.5" selected>半拍ごと</option><option value="0.3333333333333333">1/3拍ごと（はねる曲）</option><option value="0.25">1/4拍ごと</option></select>' +
       '<button data-a="zin">＋</button><button data-a="zout">－</button>' +
       '<button data-a="top">⏮</button>' +
       '<button data-a="export">書き出し</button>' +
@@ -80,14 +82,14 @@
     if (!infoEl) return;
     var c = ed.charts[ed.diff].length;
     var draft = !same(ed.charts, official());
-    infoEl.textContent = DNAME[ed.diff] + ' ' + c + 'こ ・ ' + (draft ? 'このブラウザに自動保存中（公式とちがう下書き）' : '公式の譜面と同じ');
+    infoEl.textContent = SONG.title + (SONG.china ? '（中華版）' : '') + ' ・ ' + DNAME[ed.diff] + ' ' + c + 'こ ・ ' + (draft ? 'このブラウザに自動保存中（公式とちがう下書き）' : '公式の譜面と同じ');
   }
 
   E.open = function () {
     if (!ed.built) build();
     ed.charts = load();
     G.setMode('edit');
-    G.hide('title');
+    G.hide('title'); G.hide('select');
     root.classList.remove('hide');
     diffSel.value = ed.diff;
     fit(); updInfo();
@@ -96,7 +98,7 @@
   function close() {
     stop();
     root.classList.add('hide');
-    G.title();
+    G.select();
   }
 
   // ---- 座標 ----
@@ -192,7 +194,7 @@
   function curBeat() { return A.songTime(G.userOffset()) / SPB; }
 
   function play() {
-    if (!A.ready()) { msg('曲を準備中です'); return; }
+    if (!A.ready(SONG.id)) { msg('曲を準備中です'); return; }
     A.unlock();
     var from = Math.max(0, ed.view);
     A.play(from * SPB, 0.08);
@@ -250,9 +252,9 @@
       if (cur.length) lines.push('    ' + cur.join(', '));
       return '[\n' + lines.join(',\n') + '\n  ]';
     }
-    return '// 譜面データ。[拍, レーン] の並び（レーン 0 = 左のシャル、1 = 右のチャチャ。1拍 = 4分音符）\n' +
+    return '// 「' + SONG.title + '」' + (SONG.china ? '中華版' : '') + 'の譜面。[拍, レーン] の並び（レーン 0 = 左、1 = 右。1拍 = 4分音符）\n' +
       '// 「譜面をつくる」画面の「書き出し」で作れます。\n' +
-      'window.CHARTS = {\n  "easy": ' + arr(c.easy) + ',\n  "normal": ' + arr(c.normal) + '\n};\n';
+      'window.CHARTS[' + JSON.stringify(SONG.id) + '] = {\n  "easy": ' + arr(c.easy) + ',\n  "normal": ' + arr(c.normal) + '\n};\n';
   }
   function modal(html) {
     var m = document.createElement('div'); m.className = 'modal';
@@ -266,7 +268,7 @@
     var text = chartText(ed.charts);
     var m = modal('<h2 style="font-size:20px">書き出し</h2>' +
       '<p>これが今の譜面（かんたん ' + ed.charts.easy.length + 'こ・ちょいむず ' + ed.charts.normal.length + 'こ）です。' +
-      'ファイルで保存して、GitHubの <b>js/charts.js</b> と入れ替えると、みんなが遊ぶ譜面になります。コピーしてClaudeに送ってもOKです。</p>' +
+      'ファイルで保存して、GitHubの <b>js/charts/' + SONG.id + '.js</b> と入れ替えると、みんなが遊ぶ譜面になります。コピーしてClaudeに送ってもOKです。</p>' +
       '<textarea readonly></textarea>' +
       '<div class="row"><button data-m="copy">コピー</button><button data-m="file">ファイルで保存</button><button data-m="x" class="sub">とじる</button></div>');
     var ta = m.querySelector('textarea'); ta.value = text;
@@ -281,7 +283,7 @@
       }
       if (k === 'file') {
         var blob = new Blob([text], { type: 'text/javascript' });
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'charts.js';
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = SONG.id + '.js';
         document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
       }
     });
@@ -300,7 +302,7 @@
   }
   function importModal() {
     stop();
-    var m = modal('<h2 style="font-size:20px">読み込み</h2><p>書き出した文字（charts.js の中身）を貼りつけてください。今の下書きは上書きされます（「↶ もどす」で戻せます）。</p>' +
+    var m = modal('<h2 style="font-size:20px">読み込み</h2><p>書き出した文字（譜面ファイルの中身）を貼りつけてください。今の下書きは上書きされます（「↶ もどす」で戻せます）。</p>' +
       '<textarea></textarea><div class="row"><button data-m="ok">読み込む</button><button data-m="x" class="sub">とじる</button></div>');
     var ta = m.querySelector('textarea');
     m.addEventListener('click', function (e) {
@@ -376,11 +378,11 @@
       cx.fillStyle = '#ffe07a'; cx.textAlign = 'right';
       cx.fillText(String(mi + 1), L.x[0] - 6, yb - 8);
       if (m.label) { cx.fillStyle = '#ff86b4'; cx.fillText(m.label, L.x[0] - 6, yb - 22); }
-      if (m.len !== 4) { cx.fillStyle = '#8f84a8'; cx.fillText('7/8', L.x[0] - 6, yb - (m.label ? 36 : 22)); }
+      if (m.len !== 4) { cx.fillStyle = '#8f84a8'; cx.fillText(m.len === 3 ? '6/8' : (m.len === 3.5 ? '7/8' : ''), L.x[0] - 6, yb - (m.label ? 36 : 22)); }
     }
     // 終わり
     var ye = beatToY(SONG.endBeat);
-    if (ye > 0) { cx.fillStyle = 'rgba(200,30,60,0.25)'; cx.fillRect(L.x[0], 0, L.w * 2, ye); cx.fillStyle = '#ff86b4'; cx.textAlign = 'center'; cx.fillText('ゴール（リリロゼ）', L.x[0] + L.w, ye - 12); }
+    if (ye > 0) { cx.fillStyle = 'rgba(200,30,60,0.25)'; cx.fillRect(L.x[0], 0, L.w * 2, ye); cx.fillStyle = '#ff86b4'; cx.textAlign = 'center'; cx.fillText('ゴール（' + G.names().shop + '）', L.x[0] + L.w, ye - 12); }
     // 障害物
     var c = ed.charts[ed.diff];
     cx.imageSmoothingEnabled = false;
@@ -409,9 +411,9 @@
     cx.beginPath(); cx.moveTo(0, ly); cx.lineTo(w, ly); cx.stroke();
     cx.fillStyle = 'rgba(18,12,34,0.85)'; cx.fillRect(0, ly + 2, w, h - ly);
     cx.textAlign = 'center'; cx.fillStyle = '#ffc2d6';
-    cx.fillText('シャル（左）', L.x[0] + L.w / 2, ly + 18);
+    cx.fillText(G.names().l + '（左）', L.x[0] + L.w / 2, ly + 18);
     cx.fillStyle = '#ffd0a0';
-    cx.fillText('チャチャ（右）', L.x[1] + L.w / 2, ly + 18);
+    cx.fillText(G.names().r + '（右）', L.x[1] + L.w / 2, ly + 18);
     var vb = Math.max(0, ed.view), mm = measureIndex(vb), m0 = M[mm];
     cx.fillStyle = '#c8bcd8'; cx.textAlign = 'left';
     cx.fillText(mm + 1 + '小節目 ' + (Math.round((vb - m0.beat) * 100) / 100 + 1).toFixed(2).replace(/\.00$/, '') + '拍', 8, ly + 40);
