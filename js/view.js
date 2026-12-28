@@ -192,7 +192,25 @@
     });
   };
 
+  // 横断歩道（タイトルの背景だけ）
   V.crosswalk = function (x, cy) { for (var sx = V.ROAD_L + 6; sx < V.ROAD_R - 6; sx += 10) R(x, sx, cy - 8, 6, 16, '#cfcad8'); };
+
+  // 小節線。色は、障害物・たたく線・白い破線のどれとも重ならない緑
+  V.BAR = '#6dffc0';
+  V.barLine = function (x, cy) {
+    var l = V.ROAD_L - 7, w = V.ROAD_R - V.ROAD_L + 14;
+    R(x, l, cy - 3, w, 7, 'rgba(109,255,192,0.13)');
+    R(x, l, cy - 2, w, 5, 'rgba(109,255,192,0.20)');
+    R(x, l, cy - 1, w, 2, V.BAR);
+    R(x, l, cy - 3, 5, 6, V.BAR); R(x, l + w - 5, cy - 3, 5, 6, V.BAR);   // 歩道の上の、光る留め具
+  };
+  V.eachBar = function (goal, dist, fn) {
+    if (goal && goal.bars) goal.bars.forEach(function (bw) { var by = Math.round(V.DOGY - (bw - dist)); if (by > -8 && by < H + 8) fn(by); });
+  };
+  // 長押しの道の上にも、うすく続ける（小節の頭が道にかくれないように）
+  V.barsOver = function (x, dist, goal) {
+    V.eachBar(goal, dist, function (by) { R(x, V.ROAD_L, by - 1, V.ROAD_R - V.ROAD_L, 2, 'rgba(109,255,192,0.45)'); });
+  };
 
   // dist: 進んだ距離。画面の y = DOGY - (w - dist) が、距離 w の場所
   V.drawCity = function (x, dist, t, goal) {
@@ -208,11 +226,8 @@
         if (tw > 0.75) { R(x, qx - 1, qy, 3, 1, 'rgba(255,255,255,0.35)'); R(x, qx, qy - 1, 1, 3, 'rgba(255,255,255,0.35)'); }
       }
     }
-    // 横断歩道 = 小節線。まん中が、小節の頭にたたく線をちょうど通る
-    if (goal && goal.bars) goal.bars.forEach(function (bw) {
-      var by = Math.round(V.DOGY - (bw - dist));
-      if (by > -20 && by < H + 20) V.crosswalk(x, by);
-    });
+    // 小節線：道と歩道を横切る、1本の光る線。まん中が、小節の頭にたたく線をちょうど通る
+    V.eachBar(goal, dist, function (by) { V.barLine(x, by); });
     // タイトルの背景では、ときどき
     var cw0 = Math.floor((dist - 400) / 1200), cw1 = Math.ceil((dist + H) / 1200);
     for (var ci = cw0; !goal && ci <= cw1; ci++) {

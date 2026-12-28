@@ -89,7 +89,7 @@
     var live = st.notes.filter(function (n) { return n.st === 0; }), t0 = live.length ? live[0].t : 9, t1 = Math.max.apply(null, live.map(function (n) { return n.e; }).concat(0));
     st.tStop = Math.max(SONG.endBeat * SPB, t1 + 0.35);   // 最後の障害物が遅めでも、ゴールの前にたたける
     st.goal = { w: st.tStop * D.speed + 0.4 * D.speed + V.DOGY - 204 };
-    st.goal.bars = SONG.measures.map(function (m) { return m.beat * SPB * D.speed + V.DOGY - V.HITY; });   // 小節線（横断歩道）の場所
+    st.goal.bars = SONG.measures.map(function (m) { return m.beat * SPB * D.speed + V.DOGY - V.HITY; });   // 小節線の場所
     V.layout(st.goal.w + 200);
     hide('title'); hide('select'); hide('result'); show('hud');
     // はじめの3秒だけ曲名を出す
@@ -296,6 +296,7 @@
       T.drawRail(ctx, rail, lx, y0, y1, n.h === 1, now);
       if (n.st === 1 && y0 > V.DOGY - 4 && y1 < V.DOGY + 2) under[n.l] = true;   // いま足もとに道がある
     });
+    V.barsOver(ctx, d, st.goal);
     // 障害物
     for (var i = 0; i < st.notes.length; i++) {
       var n = st.notes[i];
