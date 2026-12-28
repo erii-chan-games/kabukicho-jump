@@ -459,9 +459,9 @@
     var pk = 0, j = 0, w = 2 / song.SPB;
     for (var i = 0; i < c.length; i++) { while (c[i][0] - c[j][0] > w) j++; pk = Math.max(pk, (i - j + 1) / 2); }
     // 同じ手の速い連打（0.22秒より短い）が多いほど、少し上げる
-    var last = [-9, -9], jk = 0;
-    c.forEach(function (n) { if ((n[0] - last[n[1]]) * song.SPB < 0.22) jk++; last[n[1]] = n[0]; });
-    return Math.max(1, Math.round(0.8 * c.length / ((c[c.length - 1][0] - c[0][0]) * song.SPB) + 0.4 * pk + 4 * jk / c.length));
+    var last = [-9, -9], jk = 0, holds = 0;   // 長押しは、乗るときと降りるときで2つ
+    c.forEach(function (n) { if (n[2] > n[0]) holds++; if ((n[0] - last[n[1]]) * song.SPB < 0.22) jk++; last[n[1]] = n[0]; });
+    return Math.max(1, Math.round(0.8 * (c.length + holds) / ((c[c.length - 1][0] - c[0][0]) * song.SPB) + 0.4 * pk + 4 * jk / c.length));
   };
   var rowsEl = {};
   function buildList() {
